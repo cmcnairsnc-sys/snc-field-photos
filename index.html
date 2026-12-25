@@ -772,11 +772,17 @@ async function trySync() {
 
       const itemId = createResult.data.create_item.id;
 
-      // Step 2: Upload each photo
+      // Step 2: Create a subitem per photo with label name and photo attached
       for (let i = 0; i < sub.photos.length; i++) {
+        const label = PHOTO_LABELS[i] || ('Photo ' + (i + 1));
+        const subResult = await mondayQuery(
+          'mutation ($parent: ID!, $name: String!) { create_subitem (parent_item_id: $parent, item_name: $name) { id board { id } } }',
+          { parent: itemId, name: (i + 1) + '. ' + label }
+        );
+        const subItemId = subResult.data.create_subitem.id;
         const blob = dataURLtoBlob(sub.photos[i]);
-        const filename = sub.doNumber + '_' + PHOTO_LABELS[i].replace(/[\s\/]/g, '_') + '.jpg';
-        await mondayUploadFile(parseInt(itemId), MONDAY_COLUMNS.photos, blob, filename);
+        const filename = sub.doNumber + '_' + label.replace(/[\s\/]/g, '_') + '.jpg';
+        await mondayUploadFile(parseInt(subItemId), MONDAY_COLUMNS.photos, blob, filename);
       }
 
       await updateSubmissionStatus(sub.id, 'done');
