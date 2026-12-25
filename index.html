@@ -686,6 +686,62 @@ async function renderQueue() {
   }).join('');
 }
 
+// ---- Monday.com Config ----
+const MONDAY_API = 'https://api.monday.com/v2';
+let MONDAY_TOKEN = localStorage.getItem('snc_monday_token') || '';
+if (!MONDAY_TOKEN) {
+  MONDAY_TOKEN = prompt('Enter Monday.com API token (one-time setup):');
+  if (MONDAY_TOKEN) localStorage.setItem('snc_monday_token', MONDAY_TOKEN);
+}
+const MONDAY_BOARD_ID = 18445513098;
+const MONDAY_COLUMNS = {
+  doNumber: 'text_mmac5yht',
+  photoCount: 'numeric_mmactzt3',
+  gps: 'text_mmacpfv',
+  submissionTime: 'text_mmack9mb',
+  status: 'color_mmac7s22',
+  photos: 'file_mmacptpt',
+  device: 'text_mmacxwvk'
+};
+
+function dataURLtoBlob(dataUrl) {
+  const parts = dataUrl.split(',');
+  const mime = parts[0].match(/:(.*?);/)[1];
+  const raw = atob(parts[1]);
+  const arr = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+async function mondayQuery(query, variables) {
+  const resp = await fetch(MONDAY_API, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': MONDAY_TOKEN
+    },
+    body: JSON.stringify({ query, variables })
+  });
+  if (!resp.ok) throw new Error('Monday API: ' + resp.status);
+  const data = await resp.json();
+  if (data.errors) throw new Error(data.errors[0].message);
+  return data;
+}
+
+async function mondayUploadFile(itemId, columnId, blob, filename) {
+  const query = 'mutation ($file: File!) { add_file_to_column (item_id: ' + itemId + ', column_id: "' + columnId + '", file: $file) { id } }';
+  const form = new FormData();
+  form.append('query', query);
+  form.append('variables[file]', blob, filename);
+  const resp = await fetch('https://api.monday.com/v2/file', {
+    method: 'POST',
+    headers: { 'Authorization': MONDAY_TOKEN },
+    body: form
+  });
+  if (!resp.ok) throw new Error('File upload: ' + resp.status);
+  return await resp.json();
+}
+
 // ---- Sync Engine ----
 async function trySync() {
   if (!isOnline) return;
@@ -699,33 +755,36 @@ async function trySync() {
       await renderQueue();
       await updatePendingBadge();
 
-      // --- UPLOAD ENDPOINT ---
-      // Replace this with your actual upload endpoint.
-      // For the proof of concept, we simulate a successful upload.
-      // In production, this would POST each photo to your server:
-      //
-      // const formData = new FormData();
-      // formData.append('doNumber', sub.doNumber);
-      // formData.append('gps', JSON.stringify(sub.gps));
-      // formData.append('timestamp', sub.createdAt);
-      // sub.photos.forEach((dataUrl, i) => {
-      //   const blob = dataURLtoBlob(dataUrl);
-      //   formData.append(`photo_${i}`, blob, `${sub.doNumber}_${PHOTO_LABELS[i].replace(/[\s\/]/g,'_')}.jpg`);
-      // });
-      // const resp = await fetch('https://your-endpoint.com/upload', {
-      //   method: 'POST',
-      //   body: formData
-      // });
-      // if (!resp.ok) throw new Error('Upload failed');
+      // Step 1: Create item on Monday.com
+      const colVals = JSON.stringify({
+        [MONDAY_COLUMNS.doNumber]: sub.doNumber,
+        [MONDAY_COLUMNS.photoCount]: sub.photoCount.toString(),
+        [MONDAY_COLUMNS.gps]: sub.gps ? sub.gps.lat.toFixed(6) + ', ' + sub.gps.lng.toFixed(6) : 'No GPS',
+        [MONDAY_COLUMNS.submissionTime]: sub.createdAt,
+        [MONDAY_COLUMNS.status]: { label: 'Uploaded' },
+        [MONDAY_COLUMNS.device]: navigator.userAgent.substring(0, 100)
+      });
 
-      // Simulate network delay
-      await new Promise(r => setTimeout(r, 1500));
+      const createResult = await mondayQuery(
+        'mutation ($board: ID!, $name: String!, $vals: JSON!) { create_item (board_id: $board, item_name: $name, column_values: $vals) { id } }',
+        { board: MONDAY_BOARD_ID.toString(), name: sub.doNumber, vals: colVals }
+      );
+
+      const itemId = createResult.data.create_item.id;
+
+      // Step 2: Upload each photo
+      for (let i = 0; i < sub.photos.length; i++) {
+        const blob = dataURLtoBlob(sub.photos[i]);
+        const filename = sub.doNumber + '_' + PHOTO_LABELS[i].replace(/[\s\/]/g, '_') + '.jpg';
+        await mondayUploadFile(parseInt(itemId), MONDAY_COLUMNS.photos, blob, filename);
+      }
 
       await updateSubmissionStatus(sub.id, 'done');
-      showToast(`${sub.doNumber} delivered`);
+      showToast(sub.doNumber + ' uploaded to Monday.com');
 
     } catch (err) {
       await updateSubmissionStatus(sub.id, 'failed');
+      showToast('Error: ' + err.message);
     }
 
     await renderQueue();
