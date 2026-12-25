@@ -701,7 +701,8 @@ const MONDAY_COLUMNS = {
   submissionTime: 'text_mmack9mb',
   status: 'color_mmac7s22',
   photos: 'file_mmacptpt',
-  device: 'text_mmacxwvk'
+  device: 'text_mmacxwvk',
+  subitemPhoto: 'file_mmacwf'
 };
 
 function dataURLtoBlob(dataUrl) {
@@ -782,7 +783,7 @@ async function trySync() {
         const subItemId = subResult.data.create_subitem.id;
         const blob = dataURLtoBlob(sub.photos[i]);
         const filename = sub.doNumber + '_' + label.replace(/[\s\/]/g, '_') + '.jpg';
-        await mondayUploadFile(parseInt(subItemId), MONDAY_COLUMNS.photos, blob, filename);
+        await mondayUploadFile(parseInt(subItemId), MONDAY_COLUMNS.subitemPhoto, blob, filename);
       }
 
       await updateSubmissionStatus(sub.id, 'done');
