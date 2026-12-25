@@ -702,7 +702,7 @@ const MONDAY_COLUMNS = {
   status: 'color_mmac7s22',
   photos: 'file_mmacptpt',
   device: 'text_mmacxwvk',
-  subitemPhoto: 'file_mmacwf'
+  subitemPhoto: 'file_mmac7szt'
 };
 
 function dataURLtoBlob(dataUrl) {
@@ -731,6 +731,7 @@ async function mondayQuery(query, variables) {
 
 async function mondayUploadFile(itemId, columnId, blob, filename) {
   const query = 'mutation ($file: File!) { add_file_to_column (item_id: ' + itemId + ', column_id: "' + columnId + '", file: $file) { id } }';
+  console.log('UPLOAD:', itemId, columnId, filename, blob.size + 'b');
   const form = new FormData();
   form.append('query', query);
   form.append('variables[file]', blob, filename);
@@ -739,8 +740,12 @@ async function mondayUploadFile(itemId, columnId, blob, filename) {
     headers: { 'Authorization': MONDAY_TOKEN },
     body: form
   });
-  if (!resp.ok) throw new Error('File upload: ' + resp.status);
-  return await resp.json();
+  const json = await resp.json();
+  console.log('UPLOAD RESP:', JSON.stringify(json));
+  if (!resp.ok) throw new Error('File upload HTTP ' + resp.status);
+  if (json.errors) throw new Error('File upload API: ' + JSON.stringify(json.errors));
+  if (json.error_message) throw new Error('File upload: ' + json.error_message);
+  return json;
 }
 
 // ---- Sync Engine ----
@@ -790,8 +795,9 @@ async function trySync() {
       showToast(sub.doNumber + ' uploaded to Monday.com');
 
     } catch (err) {
+      console.error('SYNC ERROR:', err);
       await updateSubmissionStatus(sub.id, 'failed');
-      showToast('Error: ' + err.message);
+      showToast('Error: ' + err.message, 8000);
     }
 
     await renderQueue();
