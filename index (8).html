@@ -747,26 +747,42 @@ document.getElementById('cameraInput').addEventListener('change', async (e) => {
 
 document.getElementById('doInput').addEventListener('input', updateSubmitBtn);
 
-document.getElementById('submitBtn').addEventListener('click', async () => {
-  const doNumber = document.getElementById('doInput').value.trim();
-  const photos = currentPhotos.filter(p => p !== null && p !== undefined);
+document.getElementById('submitBtn').addEventListener('touchend', handleSubmit);
+document.getElementById('submitBtn').addEventListener('click', handleSubmit);
 
-  if (!doNumber || photos.length === 0) return;
+let submitLock = false;
+async function handleSubmit(e) {
+  e.preventDefault();
+  if (submitLock) return;
+  submitLock = true;
 
-  await saveSubmission(doNumber, photos);
+  try {
+    const doNumber = document.getElementById('doInput').value.trim();
+    const photos = currentPhotos.filter(p => p !== null && p !== undefined);
 
-  // Reset form
-  currentPhotos = [];
-  document.getElementById('doInput').value = '';
-  renderPhotoGrid();
-  updateSubmitBtn();
-  await updatePendingBadge();
+    if (!doNumber || photos.length === 0) {
+      submitLock = false;
+      return;
+    }
 
-  showToast(`${doNumber.toUpperCase()} queued (${photos.length} photos)`);
+    await saveSubmission(doNumber, photos);
 
-  // Try sync immediately
-  trySync();
-});
+    // Reset form
+    currentPhotos = [];
+    document.getElementById('doInput').value = '';
+    renderPhotoGrid();
+    updateSubmitBtn();
+    await updatePendingBadge();
+
+    showToast(`${doNumber.toUpperCase()} queued (${photos.length} photos)`);
+
+    // Try sync immediately
+    trySync();
+  } catch(err) {
+    showToast('Error: ' + err.message);
+  }
+  submitLock = false;
+}
 
 // Tab navigation
 document.querySelectorAll('.tab').forEach(tab => {
