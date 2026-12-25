@@ -1,8 +1,9 @@
-const CACHE_NAME = 'snc-photos-v1';
+const CACHE_NAME = 'snc-photos-v2';
+const BASE = self.location.pathname.replace(/sw\.js$/, '');
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json'
+  BASE,
+  BASE + 'index.html',
+  BASE + 'manifest.json'
 ];
 
 // Install - cache app shell
@@ -41,7 +42,7 @@ self.addEventListener('fetch', (e) => {
         return resp;
       });
     }).catch(() => {
-      return caches.match('/index.html');
+      return caches.match(BASE + 'index.html');
     })
   );
 });
