@@ -781,14 +781,35 @@ async function trySync() {
       // Step 2: Create a subitem per photo with label name and photo attached
       for (let i = 0; i < sub.photos.length; i++) {
         const label = PHOTO_LABELS[i] || ('Photo ' + (i + 1));
-        const subResult = await mondayQuery(
-          'mutation ($parent: ID!, $name: String!) { create_subitem (parent_item_id: $parent, item_name: $name) { id board { id } } }',
-          { parent: itemId, name: (i + 1) + '. ' + label }
-        );
-        const subItemId = subResult.data.create_subitem.id;
+        // Rate limit: wait 1.5s between photos to avoid Monday API throttle
+        if (i > 0) await new Promise(r => setTimeout(r, 1500));
+        let subItemId;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const subResult = await mondayQuery(
+              'mutation ($parent: ID!, $name: String!) { create_subitem (parent_item_id: $parent, item_name: $name) { id board { id } } }',
+              { parent: itemId, name: (i + 1) + '. ' + label }
+            );
+            subItemId = subResult.data.create_subitem.id;
+            break;
+          } catch (e) {
+            console.warn('Subitem create retry ' + attempt + ':', e.message);
+            if (attempt === 2) throw e;
+            await new Promise(r => setTimeout(r, 3000));
+          }
+        }
         const blob = dataURLtoBlob(sub.photos[i]);
         const filename = sub.doNumber + '_' + label.replace(/[\s\/]/g, '_') + '.jpg';
-        await mondayUploadFile(parseInt(subItemId), MONDAY_COLUMNS.subitemPhoto, blob, filename);
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            await mondayUploadFile(parseInt(subItemId), MONDAY_COLUMNS.subitemPhoto, blob, filename);
+            break;
+          } catch (e) {
+            console.warn('File upload retry ' + attempt + ':', e.message);
+            if (attempt === 2) throw e;
+            await new Promise(r => setTimeout(r, 3000));
+          }
+        }
       }
 
       await updateSubmissionStatus(sub.id, 'done');
