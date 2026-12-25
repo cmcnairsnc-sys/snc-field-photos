@@ -476,6 +476,17 @@ function openDB() {
 }
 
 async function saveSubmission(doNumber, photos) {
+  // Get GPS first, before opening transaction
+  let gps = null;
+  try {
+    if (navigator.geolocation) {
+      const pos = await new Promise((res, rej) => {
+        navigator.geolocation.getCurrentPosition(res, rej, { timeout: 3000, enableHighAccuracy: false });
+      });
+      gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+    }
+  } catch(e) { /* GPS unavailable, continue without */ }
+
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
@@ -485,31 +496,13 @@ async function saveSubmission(doNumber, photos) {
       status: 'pending',
       createdAt: new Date().toISOString(),
       photoCount: photos.length,
-      gps: null,
+      gps: gps,
       attempts: 0,
       lastAttempt: null
     };
-    // Try to get GPS
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          submission.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
-          const req = store.add(submission);
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = (e) => reject(e.target.error);
-        },
-        () => {
-          const req = store.add(submission);
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = (e) => reject(e.target.error);
-        },
-        { timeout: 5000, enableHighAccuracy: false }
-      );
-    } else {
-      const req = store.add(submission);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = (e) => reject(e.target.error);
-    }
+    const req = store.add(submission);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = (e) => reject(e.target.error);
   });
 }
 
