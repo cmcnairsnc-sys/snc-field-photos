@@ -463,36 +463,18 @@ const PHOTO_LABELS = [
 ];
 
 // Simple cartoon SVG icons for each photo slot
+// Photo slot icons - native emoji (renders at device resolution) with color-coded label
 const PHOTO_ICONS = [
-  // 0: Storage 1 - drum/barrel
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="40" cy="22" rx="22" ry="8" fill="#5dade2" stroke="#2c3e50" stroke-width="2"/><path d="M18 22v36c0 4.4 9.8 8 22 8s22-3.6 22-8V22" stroke="#2c3e50" stroke-width="2" fill="#85c1e9"/><ellipse cx="40" cy="58" rx="22" ry="8" fill="#5dade2" stroke="#2c3e50" stroke-width="2"/><line x1="18" y1="35" x2="62" y2="35" stroke="#2c3e50" stroke-width="1.5" stroke-dasharray="4 3"/><line x1="18" y1="45" x2="62" y2="45" stroke="#2c3e50" stroke-width="1.5" stroke-dasharray="4 3"/><text x="40" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#2c3e50">1</text></svg>',
-
-  // 1: Hauling 1 - truck with arrow
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="28" width="38" height="24" rx="3" fill="#f9e79f" stroke="#2c3e50" stroke-width="2"/><path d="M46 36h14l10 10v6H46V36z" fill="#f5cba7" stroke="#2c3e50" stroke-width="2"/><circle cx="22" cy="56" r="6" fill="#2c3e50"/><circle cx="22" cy="56" r="3" fill="#bdc3c7"/><circle cx="58" cy="56" r="6" fill="#2c3e50"/><circle cx="58" cy="56" r="3" fill="#bdc3c7"/><path d="M30 18l8 8M38 18l-2 3" stroke="#27ae60" stroke-width="2.5" stroke-linecap="round"/><text x="30" y="15" font-size="9" font-weight="bold" fill="#27ae60">1</text></svg>',
-
-  // 2: Hauling 2 - truck with arrow
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="28" width="38" height="24" rx="3" fill="#f9e79f" stroke="#2c3e50" stroke-width="2"/><path d="M46 36h14l10 10v6H46V36z" fill="#f5cba7" stroke="#2c3e50" stroke-width="2"/><circle cx="22" cy="56" r="6" fill="#2c3e50"/><circle cx="22" cy="56" r="3" fill="#bdc3c7"/><circle cx="58" cy="56" r="6" fill="#2c3e50"/><circle cx="58" cy="56" r="3" fill="#bdc3c7"/><path d="M30 18l8 8M38 18l-2 3" stroke="#e67e22" stroke-width="2.5" stroke-linecap="round"/><text x="30" y="15" font-size="9" font-weight="bold" fill="#e67e22">2</text></svg>',
-
-  // 3: Weighing - scale
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="52" width="40" height="8" rx="3" fill="#aab7b8" stroke="#2c3e50" stroke-width="2"/><rect x="25" y="44" width="30" height="10" rx="2" fill="#d5dbdb" stroke="#2c3e50" stroke-width="2"/><rect x="32" y="30" width="16" height="16" rx="2" fill="#82e0aa" stroke="#2c3e50" stroke-width="2"/><text x="40" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#2c3e50">KG</text><path d="M28 24l12-6 12 6" stroke="#2c3e50" stroke-width="2" fill="none"/><circle cx="40" cy="17" r="3" fill="#f39c12" stroke="#2c3e50" stroke-width="1.5"/></svg>',
-
-  // 4: Storage 2 - drum/barrel with 2
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="40" cy="22" rx="22" ry="8" fill="#82e0aa" stroke="#2c3e50" stroke-width="2"/><path d="M18 22v36c0 4.4 9.8 8 22 8s22-3.6 22-8V22" stroke="#2c3e50" stroke-width="2" fill="#abebc6"/><ellipse cx="40" cy="58" rx="22" ry="8" fill="#82e0aa" stroke="#2c3e50" stroke-width="2"/><line x1="18" y1="35" x2="62" y2="35" stroke="#2c3e50" stroke-width="1.5" stroke-dasharray="4 3"/><line x1="18" y1="45" x2="62" y2="45" stroke="#2c3e50" stroke-width="1.5" stroke-dasharray="4 3"/><text x="40" y="42" text-anchor="middle" font-size="10" font-weight="bold" fill="#2c3e50">2</text></svg>',
-
-  // 5: Storage Manager - person with clipboard
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="22" r="10" fill="#f5cba7" stroke="#2c3e50" stroke-width="2"/><path d="M16 60c0-10 7-18 16-18s16 8 16 18" fill="#5dade2" stroke="#2c3e50" stroke-width="2"/><rect x="50" y="20" width="18" height="24" rx="2" fill="#f9e79f" stroke="#2c3e50" stroke-width="2"/><rect x="54" y="16" width="10" height="6" rx="2" fill="#f5cba7" stroke="#2c3e50" stroke-width="1.5"/><line x1="53" y1="28" x2="65" y2="28" stroke="#2c3e50" stroke-width="1.5"/><line x1="53" y1="32" x2="65" y2="32" stroke="#2c3e50" stroke-width="1.5"/><line x1="53" y1="36" x2="61" y2="36" stroke="#2c3e50" stroke-width="1.5"/><circle cx="32" cy="20" r="2" fill="#2c3e50"/><path d="M29 25c0 0 1.5 2 3 2s3-2 3-2" stroke="#2c3e50" stroke-width="1" fill="none"/></svg>',
-
-  // 6: Truck Front - front view of truck
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="14" y="22" width="52" height="34" rx="6" fill="#f9e79f" stroke="#2c3e50" stroke-width="2"/><rect x="22" y="28" width="14" height="10" rx="2" fill="#aed6f1" stroke="#2c3e50" stroke-width="1.5"/><rect x="44" y="28" width="14" height="10" rx="2" fill="#aed6f1" stroke="#2c3e50" stroke-width="1.5"/><rect x="34" y="42" width="12" height="8" rx="1" fill="#bdc3c7" stroke="#2c3e50" stroke-width="1.5"/><circle cx="22" cy="60" r="6" fill="#2c3e50"/><circle cx="22" cy="60" r="3" fill="#bdc3c7"/><circle cx="58" cy="60" r="6" fill="#2c3e50"/><circle cx="58" cy="60" r="3" fill="#bdc3c7"/><circle cx="18" cy="44" r="3" fill="#f39c12" stroke="#2c3e50" stroke-width="1"/><circle cx="62" cy="44" r="3" fill="#f39c12" stroke="#2c3e50" stroke-width="1"/></svg>',
-
-  // 7: Truck Back - rear view of truck
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="18" width="56" height="38" rx="4" fill="#d5dbdb" stroke="#2c3e50" stroke-width="2"/><rect x="18" y="22" width="44" height="28" rx="2" fill="#f9e79f" stroke="#2c3e50" stroke-width="1.5"/><line x1="40" y1="22" x2="40" y2="50" stroke="#2c3e50" stroke-width="1.5"/><circle cx="22" cy="60" r="6" fill="#2c3e50"/><circle cx="22" cy="60" r="3" fill="#bdc3c7"/><circle cx="58" cy="60" r="6" fill="#2c3e50"/><circle cx="58" cy="60" r="3" fill="#bdc3c7"/><circle cx="18" cy="40" r="3" fill="#e74c3c" stroke="#2c3e50" stroke-width="1"/><circle cx="62" cy="40" r="3" fill="#e74c3c" stroke="#2c3e50" stroke-width="1"/><text x="40" y="40" text-anchor="middle" font-size="8" fill="#2c3e50">REAR</text></svg>',
-
-  // 8: Truck Left Side - side view facing left
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="28" width="44" height="22" rx="3" fill="#f9e79f" stroke="#2c3e50" stroke-width="2"/><path d="M48 34h16l10 10v6H48V34z" fill="#f5cba7" stroke="#2c3e50" stroke-width="2"/><rect x="52" y="34" width="10" height="8" rx="1" fill="#aed6f1" stroke="#2c3e50" stroke-width="1"/><circle cx="18" cy="54" r="6" fill="#2c3e50"/><circle cx="18" cy="54" r="3" fill="#bdc3c7"/><circle cx="58" cy="54" r="6" fill="#2c3e50"/><circle cx="58" cy="54" r="3" fill="#bdc3c7"/><path d="M10 28l-4-4h6z" fill="#2c3e50"/><text x="36" y="14" text-anchor="middle" font-size="8" fill="#2c3e50" font-weight="bold">LEFT</text><path d="M20 14l-10 5M10 14l2 2" stroke="#2c3e50" stroke-width="1.5" stroke-linecap="round"/></svg>',
-
-  // 9: Truck Right Side - side view facing right
-  '<svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="32" y="28" width="44" height="22" rx="3" fill="#f9e79f" stroke="#2c3e50" stroke-width="2"/><path d="M6 34h20v16H6v-6l6-10z" fill="#f5cba7" stroke="#2c3e50" stroke-width="2"/><rect x="10" y="34" width="10" height="8" rx="1" fill="#aed6f1" stroke="#2c3e50" stroke-width="1"/><circle cx="22" cy="54" r="6" fill="#2c3e50"/><circle cx="22" cy="54" r="3" fill="#bdc3c7"/><circle cx="62" cy="54" r="6" fill="#2c3e50"/><circle cx="62" cy="54" r="3" fill="#bdc3c7"/><path d="M70 28l4-4h-6z" fill="#2c3e50"/><text x="44" y="14" text-anchor="middle" font-size="8" fill="#2c3e50" font-weight="bold">RIGHT</text><path d="M60 14l10 5M70 14l-2 2" stroke="#2c3e50" stroke-width="1.5" stroke-linecap="round"/></svg>'
+  '<div style="font-size:36px">&#x1F6E2;&#xFE0F;</div>',
+  '<div style="font-size:36px">&#x1F69B;</div>',
+  '<div style="font-size:36px">&#x1F69B;</div>',
+  '<div style="font-size:36px">&#x2696;&#xFE0F;</div>',
+  '<div style="font-size:36px">&#x1F6E2;&#xFE0F;</div>',
+  '<div style="font-size:36px">&#x1F4CB;</div>',
+  '<div style="font-size:36px">&#x1F698;</div>',
+  '<div style="font-size:36px">&#x1F6FB;</div>',
+  '<div style="font-size:36px">&#x2B05;&#xFE0F; &#x1F69A;</div>',
+  '<div style="font-size:36px">&#x1F69A; &#x27A1;&#xFE0F;</div>'
 ];
 
 const MAX_PHOTOS = 10;
