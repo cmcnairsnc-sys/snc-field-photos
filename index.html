@@ -820,7 +820,7 @@ function startQRScanner() {
     { facingMode: 'environment' },
     { fps: 10, qrbox: { width: 220, height: 220 } },
     function(decodedText) {
-      handleQRResult(decodedText.trim().toUpperCase());
+      handleQRResult(decodedText);
     },
     function() {} // ignore scan errors
   ).catch(function(err) {
@@ -836,8 +836,27 @@ function stopQRScanner() {
   }
 }
 
-function handleQRResult(code) {
+function handleQRResult(rawCode) {
+  // Extract employee ID from QR content
+  // Supports both plain codes ("SNC-ADMIN") and multi-line employee cards ("ID: SNC-ADMIN")
+  var code = rawCode.trim().toUpperCase();
+
+  // Try direct match first
   var employee = EMPLOYEE_ROSTER[code];
+
+  // If no direct match, look for "ID:" line in multi-line QR content
+  if (!employee) {
+    var lines = rawCode.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (line.toUpperCase().indexOf('ID:') === 0) {
+        code = line.substring(3).trim().toUpperCase();
+        employee = EMPLOYEE_ROSTER[code];
+        break;
+      }
+    }
+  }
+
   if (!employee) {
     document.getElementById('lockError').textContent = 'Unknown ID: ' + code + '. Contact admin.';
     return;
