@@ -609,12 +609,24 @@ function decToDMS(dec, isLat) {
 
 async function getGPS() {
   try {
-    if (!navigator.geolocation) return null;
+    if (!navigator.geolocation) throw new Error('no geolocation');
     var pos = await new Promise(function(res, rej) {
       navigator.geolocation.getCurrentPosition(res, rej, { timeout: 5000, enableHighAccuracy: true });
     });
-    return { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
-  } catch(e) { return null; }
+    var gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, source: 'live' };
+    // Cache for offline fallback
+    localStorage.setItem('snc_last_gps', JSON.stringify(gps));
+    return gps;
+  } catch(e) {
+    // Fallback: use last known position
+    var cached = localStorage.getItem('snc_last_gps');
+    if (cached) {
+      var g = JSON.parse(cached);
+      g.source = 'cached';
+      return g;
+    }
+    return { lat: 0, lng: 0, accuracy: 0, source: 'none' };
+  }
 }
 
 async function reverseGeocode(lat, lng) {
@@ -693,10 +705,12 @@ function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
   ctx.fillText('Lng ' + gps.lng.toFixed(6), tblX + pad, r3y + rowH - 4);
   ctx.fillText(decToDMS(gps.lng, false), tblX + col1W + pad, r3y + rowH - 4);
 
-  // Timestamp at very bottom
+  // Timestamp and GPS source at very bottom
   ctx.fillStyle = '#999999';
   ctx.font = (fs - 2) + 'px sans-serif';
   ctx.fillText(timestamp, pad, h - 4);
+  var srcLabel = gps.source === 'live' ? 'GPS Live' : (gps.source === 'cached' ? 'GPS Cached' : 'No GPS');
+  ctx.fillText(srcLabel, w - pad - ctx.measureText(srcLabel).width, h - 4);
 }
 
 // ---- Photo Compression with GPS Stamp ----
@@ -712,7 +726,7 @@ async function compressPhoto(file) {
 
   var gps = await gpsPromise;
   var geo = { display: '', city: '', region: '', country: 'Philippines' };
-  if (gps) {
+  if (gps.lat !== 0 || gps.lng !== 0) {
     geo = await reverseGeocode(gps.lat, gps.lng);
   }
 
@@ -731,12 +745,12 @@ async function compressPhoto(file) {
       var ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
 
-      // Burn GPS overlay onto photo
-      if (gps) {
-        var now = new Date();
-        var ts = now.toLocaleString('en-PH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' });
-        drawGPSOverlay(ctx, w, h, gps, geo, ts);
-      }
+      // Always burn overlay onto photo
+      var now = new Date();
+      var ts = now.toLocaleString('en-PH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+      console.log('GPS STAMP:', gps.source, gps.lat + ',' + gps.lng, 'geo:', geo.city);
+      if (gps.source === 'none') { geo.city = 'No GPS Available'; geo.region = ''; geo.country = 'Philippines'; }
+      drawGPSOverlay(ctx, w, h, gps, geo, ts);
 
       resolve(canvas.toDataURL('image/jpeg', COMPRESS_QUALITY));
     };
