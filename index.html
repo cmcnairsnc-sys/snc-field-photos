@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <title>SNC Field Photos</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -427,6 +428,94 @@
     opacity: 1;
   }
 
+  /* Lock Screen */
+  .lock-screen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--green);
+    z-index: 500;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    padding: 20px;
+  }
+
+  .lock-screen.hidden { display: none; }
+
+  .lock-logo {
+    font-size: 48px;
+    margin-bottom: 12px;
+  }
+
+  .lock-title {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .lock-subtitle {
+    font-size: 13px;
+    opacity: 0.8;
+    margin-bottom: 30px;
+  }
+
+  .lock-scan-btn {
+    background: white;
+    color: var(--green);
+    border: none;
+    padding: 14px 32px;
+    border-radius: var(--radius);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 16px;
+    -webkit-appearance: none;
+    touch-action: manipulation;
+  }
+
+  .lock-scan-btn:active { opacity: 0.9; }
+
+  .lock-status {
+    font-size: 13px;
+    opacity: 0.7;
+    text-align: center;
+  }
+
+  #qrReader {
+    width: 280px;
+    height: 280px;
+    margin: 0 auto 16px;
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  #qrReader video {
+    border-radius: var(--radius);
+  }
+
+  .lock-error {
+    color: #ff6b6b;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .session-bar {
+    background: rgba(255,255,255,0.15);
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .session-bar .user-icon { font-size: 14px; }
+
   .header-row {
     display: flex;
     align-items: center;
@@ -530,6 +619,17 @@
 </head>
 <body>
 
+<!-- LOCK SCREEN -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-logo">&#x1F512;</div>
+  <div class="lock-title">SNC Field Photos</div>
+  <div class="lock-subtitle">Scan your Employee ID to start</div>
+  <div id="qrReader"></div>
+  <button class="lock-scan-btn" id="startScanBtn">&#x1F4F7; Scan QR Code</button>
+  <div class="lock-status" id="lockStatus">Hold your Employee ID QR code to the camera</div>
+  <div class="lock-error" id="lockError"></div>
+</div>
+
 <div class="header">
   <div class="header-row">
     <div>
@@ -542,6 +642,11 @@
     <div class="status-dot" id="statusDot"></div>
     <span id="statusText">Checking...</span>
     <span class="pending-badge" id="pendingBadge" style="display:none">0 pending</span>
+  </div>
+  <div class="session-bar" id="sessionBar" style="display:none">
+    <span class="user-icon">&#x1F464;</span>
+    <span id="sessionUser">-</span>
+    <span style="margin-left:auto" id="sessionTimer">8:00:00</span>
   </div>
 </div>
 
@@ -576,6 +681,9 @@
       <input type="checkbox" id="toggleDarkMode">
       <span class="toggle-slider"></span>
     </label>
+  </div>
+  <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border)">
+    <button id="lockAppBtn" style="width:100%;padding:12px;background:var(--red);color:white;border:none;border-radius:var(--radius);font-size:14px;font-weight:700;cursor:pointer">&#x1F512; Lock App</button>
   </div>
 </div>
 
@@ -628,6 +736,127 @@
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 
 <script>
+// ---- Employee Roster (QR code value -> employee info) ----
+// QR codes on employee IDs should contain the employee code (e.g. "SNC-001")
+// Add employees here or later pull from Monday.com
+var EMPLOYEE_ROSTER = {
+  'SNC-001': { name: 'Test User', role: 'Driver' },
+  'SNC-002': { name: 'Erwin Ramirez', role: 'Operations Coordinator' },
+  'SNC-003': { name: 'Patrick', role: 'Site Operator' },
+  'SNC-004': { name: 'Karlo Flores', role: 'Compliance' },
+  'SNC-005': { name: 'Francis Joy Flores', role: 'Compliance' },
+  'SNC-ADMIN': { name: 'Christopher Nielsen-McNair', role: 'CEO' }
+};
+
+var SESSION_DURATION = 8 * 60 * 60 * 1000; // 8 hours in ms
+var currentSession = null;
+var sessionTimerInterval = null;
+var qrScanner = null;
+
+function checkSession() {
+  var saved = localStorage.getItem('snc_session');
+  if (saved) {
+    var s = JSON.parse(saved);
+    var elapsed = Date.now() - s.startTime;
+    if (elapsed < SESSION_DURATION) {
+      currentSession = s;
+      unlockApp();
+      return;
+    }
+    // Session expired
+    localStorage.removeItem('snc_session');
+  }
+  lockApp();
+}
+
+function lockApp() {
+  currentSession = null;
+  localStorage.removeItem('snc_session');
+  if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+  document.getElementById('lockScreen').classList.remove('hidden');
+  document.getElementById('sessionBar').style.display = 'none';
+  document.getElementById('lockError').textContent = '';
+  document.getElementById('lockStatus').textContent = 'Hold your Employee ID QR code to the camera';
+  stopQRScanner();
+}
+
+function unlockApp() {
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('sessionBar').style.display = 'flex';
+  document.getElementById('sessionUser').textContent = currentSession.name + ' (' + currentSession.code + ')';
+  startSessionTimer();
+  stopQRScanner();
+}
+
+function startSessionTimer() {
+  if (sessionTimerInterval) clearInterval(sessionTimerInterval);
+  sessionTimerInterval = setInterval(function() {
+    if (!currentSession) return;
+    var remaining = SESSION_DURATION - (Date.now() - currentSession.startTime);
+    if (remaining <= 0) {
+      lockApp();
+      return;
+    }
+    var h = Math.floor(remaining / 3600000);
+    var m = Math.floor((remaining % 3600000) / 60000);
+    var s = Math.floor((remaining % 60000) / 1000);
+    document.getElementById('sessionTimer').textContent =
+      h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }, 1000);
+}
+
+function startQRScanner() {
+  document.getElementById('startScanBtn').style.display = 'none';
+  document.getElementById('lockStatus').textContent = 'Scanning...';
+  document.getElementById('lockError').textContent = '';
+
+  qrScanner = new Html5Qrcode('qrReader');
+  qrScanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 220, height: 220 } },
+    function(decodedText) {
+      handleQRResult(decodedText.trim().toUpperCase());
+    },
+    function() {} // ignore scan errors
+  ).catch(function(err) {
+    document.getElementById('lockError').textContent = 'Camera error: ' + err;
+    document.getElementById('startScanBtn').style.display = 'block';
+  });
+}
+
+function stopQRScanner() {
+  if (qrScanner) {
+    qrScanner.stop().catch(function() {});
+    qrScanner = null;
+  }
+}
+
+function handleQRResult(code) {
+  var employee = EMPLOYEE_ROSTER[code];
+  if (!employee) {
+    document.getElementById('lockError').textContent = 'Unknown ID: ' + code + '. Contact admin.';
+    return;
+  }
+
+  currentSession = {
+    code: code,
+    name: employee.name,
+    role: employee.role,
+    startTime: Date.now()
+  };
+  localStorage.setItem('snc_session', JSON.stringify(currentSession));
+  unlockApp();
+}
+
+document.getElementById('startScanBtn').addEventListener('click', startQRScanner);
+
+document.getElementById('lockAppBtn').addEventListener('click', function() {
+  if (confirm('Lock the app? You will need to scan your Employee ID again.')) {
+    lockApp();
+    document.getElementById('settingsPanel').classList.remove('open');
+  }
+});
+
 // ---- Settings ----
 var gpsStampEnabled = localStorage.getItem('snc_gps_stamp') !== 'false';
 var timestampEnabled = localStorage.getItem('snc_timestamp') !== 'false';
@@ -757,6 +986,7 @@ async function saveSubmission(storeName, jobDate, photos) {
       createdAt: new Date().toISOString(),
       photoCount: photos.length,
       gps: gps,
+      employee: currentSession ? { code: currentSession.code, name: currentSession.name } : null,
       attempts: 0,
       lastAttempt: null
     };
@@ -1176,7 +1406,7 @@ async function trySync() {
         [MONDAY_COLUMNS.gps]: sub.gps ? sub.gps.lat.toFixed(6) + ', ' + sub.gps.lng.toFixed(6) : 'No GPS',
         [MONDAY_COLUMNS.submissionTime]: sub.createdAt,
         [MONDAY_COLUMNS.status]: { label: 'Uploaded' },
-        [MONDAY_COLUMNS.device]: navigator.userAgent.substring(0, 100)
+        [MONDAY_COLUMNS.device]: (sub.employee ? sub.employee.name + ' (' + sub.employee.code + ') | ' : '') + navigator.userAgent.substring(0, 60)
       });
 
       var createResult = await mondayQuery(
@@ -1310,6 +1540,7 @@ window.addEventListener('offline', function() {
 async function init() {
   await openDB();
   updateOnlineStatus();
+  checkSession();
 
   // Set date to today
   var today = new Date();
