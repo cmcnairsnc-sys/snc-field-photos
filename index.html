@@ -981,19 +981,20 @@ function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
   var lineHLarge = Math.round(fsLarge * 1.5);
 
   if (hasGPS) {
-    // Left side takes ~45%, right side ~55%
-    var midX = Math.round(w * 0.45);
-
-    // Left side: address, city, country
-    var leftY = y0 + pad + fs;
+    // Address spans full width as first line
+    var addrY = y0 + pad + fs;
     ctx.fillStyle = '#cccccc';
     ctx.font = fs + 'px sans-serif';
-    // Truncate address to fit left column
-    var maxAddrChars = Math.floor((midX - pad * 2) / (fs * 0.55));
+    var maxAddrChars = Math.floor((w - pad * 2) / (fs * 0.55));
     var shortAddr = geo.display.length > maxAddrChars ? geo.display.substring(0, maxAddrChars) + '...' : geo.display;
-    ctx.fillText(shortAddr, pad, leftY);
+    ctx.fillText(shortAddr, pad, addrY);
 
-    leftY += lineHLarge;
+    // Below address: left = city/country, right = coordinate table
+    var row2Top = addrY + Math.round(fs * 0.8);
+    var midX = Math.round(w * 0.45);
+
+    // Left side: city, country
+    var leftY = row2Top + lineHLarge;
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold ' + fsLarge + 'px sans-serif';
     ctx.fillText(geo.city, pad, leftY);
@@ -1004,7 +1005,7 @@ function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
     // Right side: coordinate table
     var tblX = midX + pad;
     var tblW = w - tblX - pad;
-    var tblY = y0 + pad;
+    var tblY = row2Top;
     var rowH = Math.round(fs * 1.8);
     var col1W = Math.round(tblW * 0.5);
 
