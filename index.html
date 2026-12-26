@@ -7,7 +7,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <title>SNC Field Photos</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -619,22 +618,6 @@
 </head>
 <body>
 
-<!-- LOCK SCREEN -->
-<div class="lock-screen" id="lockScreen">
-  <div class="lock-logo">&#x1F512;</div>
-  <div class="lock-title">SNC Field Photos</div>
-  <div class="lock-subtitle">Scan your Employee ID to start</div>
-  <button class="lock-scan-btn" id="startScanBtn">&#x1F4F7; Take Photo of QR Code</button>
-  <input type="file" id="qrFileInput" accept="image/*" capture="environment" style="display:none">
-  <div style="margin:16px 0;color:rgba(255,255,255,0.5);font-size:12px">or enter code manually</div>
-  <div style="display:flex;gap:8px;width:280px">
-    <input type="text" id="manualCodeInput" placeholder="Employee Code (e.g. SNC-001)" style="flex:1;padding:10px 12px;border-radius:8px;border:none;font-size:14px;text-transform:uppercase" autocomplete="off" autocorrect="off" spellcheck="false">
-    <button id="manualCodeBtn" style="padding:10px 16px;background:white;color:var(--green);border:none;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Go</button>
-  </div>
-  <div class="lock-status" id="lockStatus"></div>
-  <div class="lock-error" id="lockError"></div>
-</div>
-
 <div class="header">
   <div class="header-row">
     <div>
@@ -647,11 +630,6 @@
     <div class="status-dot" id="statusDot"></div>
     <span id="statusText">Checking...</span>
     <span class="pending-badge" id="pendingBadge" style="display:none">0 pending</span>
-  </div>
-  <div class="session-bar" id="sessionBar" style="display:none">
-    <span class="user-icon">&#x1F464;</span>
-    <span id="sessionUser">-</span>
-    <span style="margin-left:auto" id="sessionTimer">8:00:00</span>
   </div>
 </div>
 
@@ -686,9 +664,6 @@
       <input type="checkbox" id="toggleDarkMode">
       <span class="toggle-slider"></span>
     </label>
-  </div>
-  <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border)">
-    <button id="lockAppBtn" style="width:100%;padding:12px;background:var(--red);color:white;border:none;border-radius:var(--radius);font-size:14px;font-weight:700;cursor:pointer">&#x1F512; Lock App</button>
   </div>
 </div>
 
@@ -741,171 +716,7 @@
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 
 <script>
-// ---- Employee Roster (QR code value -> employee info) ----
-// QR codes on employee IDs should contain the employee code (e.g. "SNC-001")
-// Add employees here or later pull from Monday.com
-var EMPLOYEE_ROSTER = {
-  'SNC-001': { name: 'Test User', role: 'Driver' },
-  'SNC-002': { name: 'Erwin Ramirez', role: 'Operations Coordinator' },
-  'SNC-003': { name: 'Patrick', role: 'Site Operator' },
-  'SNC-004': { name: 'Karlo Flores', role: 'Compliance' },
-  'SNC-005': { name: 'Francis Joy Flores', role: 'Compliance' },
-  'SNC-ADMIN': { name: 'Christopher Nielsen-McNair', role: 'CEO' }
-};
-
-var SESSION_DURATION = 8 * 60 * 60 * 1000; // 8 hours in ms
-var currentSession = null;
-var sessionTimerInterval = null;
-var qrScanner = null;
-
-function checkSession() {
-  var saved = localStorage.getItem('snc_session');
-  if (saved) {
-    var s = JSON.parse(saved);
-    var elapsed = Date.now() - s.startTime;
-    if (elapsed < SESSION_DURATION) {
-      currentSession = s;
-      unlockApp();
-      return;
-    }
-    // Session expired
-    localStorage.removeItem('snc_session');
-  }
-  lockApp();
-}
-
-function lockApp() {
-  currentSession = null;
-  localStorage.removeItem('snc_session');
-  if (sessionTimerInterval) clearInterval(sessionTimerInterval);
-  document.getElementById('lockScreen').classList.remove('hidden');
-  document.getElementById('sessionBar').style.display = 'none';
-  document.getElementById('lockError').textContent = '';
-  document.getElementById('lockStatus').textContent = 'Hold your Employee ID QR code to the camera';
-}
-
-function unlockApp() {
-  document.getElementById('lockScreen').classList.add('hidden');
-  document.getElementById('sessionBar').style.display = 'flex';
-  document.getElementById('sessionUser').textContent = currentSession.name + ' (' + currentSession.code + ')';
-  startSessionTimer();
-}
-
-function startSessionTimer() {
-  if (sessionTimerInterval) clearInterval(sessionTimerInterval);
-  sessionTimerInterval = setInterval(function() {
-    if (!currentSession) return;
-    var remaining = SESSION_DURATION - (Date.now() - currentSession.startTime);
-    if (remaining <= 0) {
-      lockApp();
-      return;
-    }
-    var h = Math.floor(remaining / 3600000);
-    var m = Math.floor((remaining % 3600000) / 60000);
-    var s = Math.floor((remaining % 60000) / 1000);
-    document.getElementById('sessionTimer').textContent =
-      h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
-  }, 1000);
-}
-
-function decodeQRFromImage(file) {
-  document.getElementById('lockStatus').textContent = 'Reading QR code...';
-  document.getElementById('lockError').textContent = '';
-
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    var img = new Image();
-    img.onload = function() {
-      var canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      var imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-      if (typeof jsQR === 'undefined') {
-        document.getElementById('lockError').textContent = 'QR library not loaded. Use manual entry.';
-        document.getElementById('lockStatus').textContent = '';
-        return;
-      }
-
-      var qrResult = jsQR(imageData.data, imageData.width, imageData.height);
-      if (qrResult && qrResult.data) {
-        document.getElementById('lockStatus').textContent = 'QR code found!';
-        handleQRResult(qrResult.data);
-      } else {
-        document.getElementById('lockError').textContent = 'No QR code found in photo. Try again with better lighting.';
-        document.getElementById('lockStatus').textContent = '';
-      }
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-function handleQRResult(rawCode) {
-  // Extract employee ID from QR content
-  // Supports both plain codes ("SNC-ADMIN") and multi-line employee cards ("ID: SNC-ADMIN")
-  var code = rawCode.trim().toUpperCase();
-
-  // Try direct match first
-  var employee = EMPLOYEE_ROSTER[code];
-
-  // If no direct match, look for "ID:" line in multi-line QR content
-  if (!employee) {
-    var lines = rawCode.split('\n');
-    for (var i = 0; i < lines.length; i++) {
-      var line = lines[i].trim();
-      if (line.toUpperCase().indexOf('ID:') === 0) {
-        code = line.substring(3).trim().toUpperCase();
-        employee = EMPLOYEE_ROSTER[code];
-        break;
-      }
-    }
-  }
-
-  if (!employee) {
-    document.getElementById('lockError').textContent = 'Unknown ID: ' + code + '. Contact admin.';
-    return;
-  }
-
-  currentSession = {
-    code: code,
-    name: employee.name,
-    role: employee.role,
-    startTime: Date.now()
-  };
-  localStorage.setItem('snc_session', JSON.stringify(currentSession));
-  unlockApp();
-}
-
-document.getElementById('startScanBtn').addEventListener('click', function() {
-  document.getElementById('qrFileInput').click();
-});
-
-document.getElementById('qrFileInput').addEventListener('change', function(e) {
-  var file = e.target.files[0];
-  if (file) decodeQRFromImage(file);
-  e.target.value = '';
-});
-
-document.getElementById('manualCodeBtn').addEventListener('click', function() {
-  var code = document.getElementById('manualCodeInput').value.trim().toUpperCase();
-  if (code) handleQRResult(code);
-});
-
-document.getElementById('manualCodeInput').addEventListener('keyup', function(e) {
-  if (e.key === 'Enter') {
-    var code = this.value.trim().toUpperCase();
-    if (code) handleQRResult(code);
-  }
-});
-
-document.getElementById('lockAppBtn').addEventListener('click', function() {
-  if (confirm('Lock the app? You will need to scan your Employee ID again.')) {
-    lockApp();
-    document.getElementById('settingsPanel').classList.remove('open');
-  }
+// Lock screen removed - crew selector will come with Detrack integration
 });
 
 // ---- Settings ----
@@ -1037,7 +848,7 @@ async function saveSubmission(storeName, jobDate, photos) {
       createdAt: new Date().toISOString(),
       photoCount: photos.length,
       gps: gps,
-      employee: currentSession ? { code: currentSession.code, name: currentSession.name } : null,
+      employee: null,
       attempts: 0,
       lastAttempt: null
     };
@@ -1249,7 +1060,16 @@ async function compressPhoto(file) {
       // Burn overlay based on settings
       if (gpsStampEnabled || timestampEnabled) {
         var now = new Date();
-        var ts = timestampEnabled ? now.toLocaleString('en-PH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '';
+        var ts = '';
+        if (timestampEnabled) {
+          var yy = now.getFullYear();
+          var mo = String(now.getMonth() + 1).padStart(2, '0');
+          var dd = String(now.getDate()).padStart(2, '0');
+          var hh = String(now.getHours()).padStart(2, '0');
+          var mi = String(now.getMinutes()).padStart(2, '0');
+          var ss = String(now.getSeconds()).padStart(2, '0');
+          ts = yy + '-' + mo + '-' + dd + ' ' + hh + ':' + mi + ':' + ss;
+        }
         console.log('GPS STAMP:', gps.source, gps.lat + ',' + gps.lng, 'geo:', geo.city);
         if (gps.source === 'none') { geo.city = 'No GPS Available'; geo.region = ''; geo.country = 'Philippines'; }
         var gpsForOverlay = gpsStampEnabled ? gps : null;
@@ -1358,7 +1178,8 @@ async function renderQueue() {
   list.innerHTML = subs.map(s => {
     const icons = { pending: '&#9203;', uploading: '&#8593;', done: '&#10003;', failed: '&#33;' };
     const labels = { pending: 'Queued', uploading: 'Uploading...', done: 'Delivered', failed: 'Retry pending' };
-    const time = new Date(s.createdAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    var d = new Date(s.createdAt);
+    var time = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0') + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
     var displayName = s.storeName || s.doNumber || 'Unknown';
 
     return '<div class="queue-item">' +
@@ -1591,8 +1412,6 @@ window.addEventListener('offline', function() {
 async function init() {
   await openDB();
   updateOnlineStatus();
-  checkSession();
-
   // Set date to today
   var today = new Date();
   var yyyy = today.getFullYear();
