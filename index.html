@@ -25,6 +25,47 @@
     --radius: 12px;
   }
 
+  body.dark-mode {
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --text: #e0e0e0;
+    --text-light: #a0a0a0;
+    --border: #2a2a4a;
+  }
+
+  body.dark-mode .header {
+    background: #0f3d1e;
+  }
+
+  body.dark-mode .submit-btn {
+    background: #0f3d1e;
+  }
+
+  body.dark-mode .submit-btn:active {
+    background: #1a5632;
+  }
+
+  body.dark-mode .tab-bar {
+    background: #16213e;
+    border-top-color: #2a2a4a;
+  }
+
+  body.dark-mode .settings-panel {
+    background: #16213e;
+  }
+
+  body.dark-mode .photo-slot.empty {
+    background: #16213e;
+    border-color: #2a2a4a;
+  }
+
+  body.dark-mode input[type="text"],
+  body.dark-mode input[type="date"] {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    border-color: #2a2a4a;
+  }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg);
@@ -526,6 +567,16 @@
       <span class="toggle-slider"></span>
     </label>
   </div>
+  <div class="toggle-row">
+    <div>
+      <div class="toggle-label">Night Mode</div>
+      <div class="toggle-desc">Dark theme for low-light conditions</div>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleDarkMode">
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
 </div>
 
 <!-- CAPTURE PAGE -->
@@ -610,6 +661,20 @@ document.getElementById('toggleTimestamp').addEventListener('change', function()
   timestampEnabled = toggle.checked;
   localStorage.setItem('snc_timestamp', toggle.checked);
   showToast('Timestamp ' + (toggle.checked ? 'ON' : 'OFF'));
+});
+
+var darkModeEnabled = localStorage.getItem('snc_dark_mode') === 'true';
+document.getElementById('toggleDarkMode').checked = darkModeEnabled;
+if (darkModeEnabled) document.body.classList.add('dark-mode');
+
+document.getElementById('toggleDarkMode').addEventListener('change', function() {
+  darkModeEnabled = this.checked;
+  localStorage.setItem('snc_dark_mode', this.checked);
+  if (this.checked) {
+    document.body.classList.add('dark-mode');
+  } else {
+    document.body.classList.remove('dark-mode');
+  }
 });
 
 // ---- Photo Labels & Cartoon Icons (inline SVG) ----
