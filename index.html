@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <title>SNC Field Photos</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -624,14 +624,14 @@
   <div class="lock-logo">&#x1F512;</div>
   <div class="lock-title">SNC Field Photos</div>
   <div class="lock-subtitle">Scan your Employee ID to start</div>
-  <div id="qrReader"></div>
-  <button class="lock-scan-btn" id="startScanBtn">&#x1F4F7; Scan QR Code</button>
-  <div style="margin:12px 0;color:rgba(255,255,255,0.5);font-size:12px">or enter code manually</div>
+  <button class="lock-scan-btn" id="startScanBtn">&#x1F4F7; Take Photo of QR Code</button>
+  <input type="file" id="qrFileInput" accept="image/*" capture="environment" style="display:none">
+  <div style="margin:16px 0;color:rgba(255,255,255,0.5);font-size:12px">or enter code manually</div>
   <div style="display:flex;gap:8px;width:280px">
     <input type="text" id="manualCodeInput" placeholder="Employee Code (e.g. SNC-001)" style="flex:1;padding:10px 12px;border-radius:8px;border:none;font-size:14px;text-transform:uppercase" autocomplete="off" autocorrect="off" spellcheck="false">
     <button id="manualCodeBtn" style="padding:10px 16px;background:white;color:var(--green);border:none;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer">Go</button>
   </div>
-  <div class="lock-status" id="lockStatus">Hold your Employee ID QR code to the camera</div>
+  <div class="lock-status" id="lockStatus"></div>
   <div class="lock-error" id="lockError"></div>
 </div>
 
@@ -782,7 +782,6 @@ function lockApp() {
   document.getElementById('sessionBar').style.display = 'none';
   document.getElementById('lockError').textContent = '';
   document.getElementById('lockStatus').textContent = 'Hold your Employee ID QR code to the camera';
-  stopQRScanner();
 }
 
 function unlockApp() {
@@ -790,7 +789,6 @@ function unlockApp() {
   document.getElementById('sessionBar').style.display = 'flex';
   document.getElementById('sessionUser').textContent = currentSession.name + ' (' + currentSession.code + ')';
   startSessionTimer();
-  stopQRScanner();
 }
 
 function startSessionTimer() {
@@ -810,30 +808,39 @@ function startSessionTimer() {
   }, 1000);
 }
 
-function startQRScanner() {
-  document.getElementById('startScanBtn').style.display = 'none';
-  document.getElementById('lockStatus').textContent = 'Scanning...';
+function decodeQRFromImage(file) {
+  document.getElementById('lockStatus').textContent = 'Reading QR code...';
   document.getElementById('lockError').textContent = '';
 
-  qrScanner = new Html5Qrcode('qrReader');
-  qrScanner.start(
-    { facingMode: 'environment' },
-    { fps: 10, qrbox: { width: 220, height: 220 } },
-    function(decodedText) {
-      handleQRResult(decodedText);
-    },
-    function() {} // ignore scan errors
-  ).catch(function(err) {
-    document.getElementById('lockError').textContent = 'Camera error: ' + err;
-    document.getElementById('startScanBtn').style.display = 'block';
-  });
-}
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = new Image();
+    img.onload = function() {
+      var canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      var imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
-function stopQRScanner() {
-  if (qrScanner) {
-    qrScanner.stop().catch(function() {});
-    qrScanner = null;
-  }
+      if (typeof jsQR === 'undefined') {
+        document.getElementById('lockError').textContent = 'QR library not loaded. Use manual entry.';
+        document.getElementById('lockStatus').textContent = '';
+        return;
+      }
+
+      var qrResult = jsQR(imageData.data, imageData.width, imageData.height);
+      if (qrResult && qrResult.data) {
+        document.getElementById('lockStatus').textContent = 'QR code found!';
+        handleQRResult(qrResult.data);
+      } else {
+        document.getElementById('lockError').textContent = 'No QR code found in photo. Try again with better lighting.';
+        document.getElementById('lockStatus').textContent = '';
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 function handleQRResult(rawCode) {
@@ -872,7 +879,15 @@ function handleQRResult(rawCode) {
   unlockApp();
 }
 
-document.getElementById('startScanBtn').addEventListener('click', startQRScanner);
+document.getElementById('startScanBtn').addEventListener('click', function() {
+  document.getElementById('qrFileInput').click();
+});
+
+document.getElementById('qrFileInput').addEventListener('change', function(e) {
+  var file = e.target.files[0];
+  if (file) decodeQRFromImage(file);
+  e.target.value = '';
+});
 
 document.getElementById('manualCodeBtn').addEventListener('click', function() {
   var code = document.getElementById('manualCodeInput').value.trim().toUpperCase();
