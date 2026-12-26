@@ -966,8 +966,8 @@ function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
   var hasTimestamp = timestamp && timestamp.length > 0;
   if (!hasGPS && !hasTimestamp) return;
 
-  var panelH = hasGPS ? Math.round(h * 0.18) : Math.round(h * 0.06);
-  if (hasGPS && panelH < 100) panelH = 100;
+  var panelH = hasGPS ? Math.round(h * 0.22) : Math.round(h * 0.06);
+  if (hasGPS && panelH < 130) panelH = 130;
   if (!hasGPS && panelH < 36) panelH = 36;
   var y0 = h - panelH;
 
@@ -975,64 +975,76 @@ function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
   ctx.fillRect(0, y0, w, panelH);
 
   var fs = Math.max(12, Math.round(w * 0.028));
-  var fsLarge = Math.round(fs * 1.5);
+  var fsLarge = Math.round(fs * 1.4);
   var pad = Math.round(w * 0.03);
+  var lineH = Math.round(fs * 1.6);
+  var lineHLarge = Math.round(fsLarge * 1.5);
 
   if (hasGPS) {
-    var midX = Math.round(w * 0.52);
+    // Left side takes ~45%, right side ~55%
+    var midX = Math.round(w * 0.45);
 
-    // Left side: address, city, region, country
+    // Left side: address, city, country
+    var leftY = y0 + pad + fs;
     ctx.fillStyle = '#cccccc';
     ctx.font = fs + 'px sans-serif';
-    var shortAddr = geo.display.length > 55 ? geo.display.substring(0, 55) + '...' : geo.display;
-    ctx.fillText(shortAddr, pad, y0 + pad + fs);
+    // Truncate address to fit left column
+    var maxAddrChars = Math.floor((midX - pad * 2) / (fs * 0.55));
+    var shortAddr = geo.display.length > maxAddrChars ? geo.display.substring(0, maxAddrChars) + '...' : geo.display;
+    ctx.fillText(shortAddr, pad, leftY);
 
+    leftY += lineHLarge;
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold ' + fsLarge + 'px sans-serif';
-    ctx.fillText(geo.city, pad, y0 + pad + fs + fsLarge + 6);
-    ctx.fillText(geo.region, pad, y0 + pad + fs + fsLarge * 2 + 12);
-    ctx.fillText(geo.country, pad, y0 + pad + fs + fsLarge * 3 + 18);
+    ctx.fillText(geo.city, pad, leftY);
+
+    leftY += lineHLarge;
+    ctx.fillText(geo.country, pad, leftY);
 
     // Right side: coordinate table
-    var tblX = midX;
+    var tblX = midX + pad;
+    var tblW = w - tblX - pad;
     var tblY = y0 + pad;
-    var rowH = Math.round(panelH * 0.22);
-    var col1W = Math.round((w - midX - pad) * 0.42);
+    var rowH = Math.round(fs * 1.8);
+    var col1W = Math.round(tblW * 0.5);
 
+    // Header row
     ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(tblX, tblY, w - midX - pad, rowH);
+    ctx.fillRect(tblX, tblY, tblW, rowH);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold ' + fs + 'px sans-serif';
-    ctx.fillText('Decimal', tblX + pad, tblY + rowH - 4);
-    ctx.fillText('DMS', tblX + col1W + pad, tblY + rowH - 4);
+    ctx.fillText('Decimal', tblX + 8, tblY + rowH - 6);
+    ctx.fillText('DMS', tblX + col1W + 8, tblY + rowH - 6);
 
+    // Lat row
     var r2y = tblY + rowH + 2;
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(tblX, r2y, w - midX - pad, rowH);
+    ctx.fillRect(tblX, r2y, tblW, rowH);
     ctx.fillStyle = '#cccccc';
     ctx.font = fs + 'px sans-serif';
-    ctx.fillText('Lat ' + gps.lat.toFixed(6), tblX + pad, r2y + rowH - 4);
-    ctx.fillText(decToDMS(gps.lat, true), tblX + col1W + pad, r2y + rowH - 4);
+    ctx.fillText('Lat ' + gps.lat.toFixed(6), tblX + 8, r2y + rowH - 6);
+    ctx.fillText(decToDMS(gps.lat, true), tblX + col1W + 8, r2y + rowH - 6);
 
+    // Lng row
     var r3y = r2y + rowH + 2;
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(tblX, r3y, w - midX - pad, rowH);
+    ctx.fillRect(tblX, r3y, tblW, rowH);
     ctx.fillStyle = '#cccccc';
-    ctx.fillText('Lng ' + gps.lng.toFixed(6), tblX + pad, r3y + rowH - 4);
-    ctx.fillText(decToDMS(gps.lng, false), tblX + col1W + pad, r3y + rowH - 4);
+    ctx.fillText('Lng ' + gps.lng.toFixed(6), tblX + 8, r3y + rowH - 6);
+    ctx.fillText(decToDMS(gps.lng, false), tblX + col1W + 8, r3y + rowH - 6);
 
-    // GPS source label
+    // GPS source label - bottom right
     var srcLabel = gps.source === 'live' ? 'GPS Live' : (gps.source === 'cached' ? 'GPS Cached' : 'No GPS');
     ctx.fillStyle = '#999999';
     ctx.font = (fs - 2) + 'px sans-serif';
-    ctx.fillText(srcLabel, w - pad - ctx.measureText(srcLabel).width, h - 4);
+    ctx.fillText(srcLabel, w - pad - ctx.measureText(srcLabel).width, h - 8);
   }
 
-  // Timestamp
+  // Timestamp - bottom left
   if (hasTimestamp) {
     ctx.fillStyle = '#999999';
     ctx.font = (fs - 2) + 'px sans-serif';
-    ctx.fillText(timestamp, pad, h - 4);
+    ctx.fillText(timestamp, pad, h - 8);
   }
 }
 
