@@ -1208,9 +1208,13 @@ async function renderQueue() {
 // ---- Monday.com Config ----
 const MONDAY_API = 'https://api.monday.com/v2';
 let MONDAY_TOKEN = localStorage.getItem('snc_monday_token') || '';
+function askForToken() {
+  var t = prompt('Enter Monday.com API token (one-time setup):');
+  if (t) { MONDAY_TOKEN = t; localStorage.setItem('snc_monday_token', t); }
+}
 if (!MONDAY_TOKEN) {
-  MONDAY_TOKEN = prompt('Enter Monday.com API token (one-time setup):');
-  if (MONDAY_TOKEN) localStorage.setItem('snc_monday_token', MONDAY_TOKEN);
+  // Defer prompt so it doesn't block app init on iOS PWA
+  setTimeout(askForToken, 500);
 }
 const MONDAY_BOARD_ID = 18445513098;
 const MONDAY_COLUMNS = {
