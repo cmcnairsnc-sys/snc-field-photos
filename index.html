@@ -385,17 +385,146 @@
     transform: translateX(-50%) translateY(0);
     opacity: 1;
   }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .gear-btn {
+    background: none;
+    border: none;
+    color: white;
+    font-size: 22px;
+    cursor: pointer;
+    padding: 4px;
+    opacity: 0.85;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .gear-btn:active { opacity: 1; }
+
+  .settings-panel {
+    display: none;
+    background: var(--card);
+    border-radius: var(--radius);
+    margin: 12px 16px 0;
+    padding: 16px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+  }
+
+  .settings-panel.open { display: block; }
+
+  .settings-panel h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 14px;
+    color: var(--text);
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toggle-row:last-child { border-bottom: none; }
+
+  .toggle-row .toggle-label {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .toggle-row .toggle-desc {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+
+  .toggle-switch {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+
+  .toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: #ccc;
+    border-radius: 28px;
+    transition: 0.3s;
+  }
+
+  .toggle-slider:before {
+    content: "";
+    position: absolute;
+    height: 22px;
+    width: 22px;
+    left: 3px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.3s;
+  }
+
+  .toggle-switch input:checked + .toggle-slider {
+    background: var(--green);
+  }
+
+  .toggle-switch input:checked + .toggle-slider:before {
+    transform: translateX(20px);
+  }
 </style>
 </head>
 <body>
 
 <div class="header">
-  <h1>SNC Field Photos</h1>
-  <div class="subtitle">HWMS Hauling Documentation</div>
+  <div class="header-row">
+    <div>
+      <h1>SNC Field Photos</h1>
+      <div class="subtitle">HWMS Hauling Documentation</div>
+    </div>
+    <button class="gear-btn" id="gearBtn" aria-label="Settings">&#x2699;&#xFE0F;</button>
+  </div>
   <div class="status-bar">
     <div class="status-dot" id="statusDot"></div>
     <span id="statusText">Checking...</span>
     <span class="pending-badge" id="pendingBadge" style="display:none">0 pending</span>
+  </div>
+</div>
+
+<div class="settings-panel" id="settingsPanel">
+  <h3>&#x2699; Settings</h3>
+  <div class="toggle-row">
+    <div>
+      <div class="toggle-label">GPS Stamp</div>
+      <div class="toggle-desc">Burn GPS coordinates onto photos</div>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleGPS" checked>
+      <span class="toggle-slider"></span>
+    </label>
+  </div>
+  <div class="toggle-row">
+    <div>
+      <div class="toggle-label">Timestamp</div>
+      <div class="toggle-desc">Burn date/time onto photos</div>
+    </div>
+    <label class="toggle-switch">
+      <input type="checkbox" id="toggleTimestamp" checked>
+      <span class="toggle-slider"></span>
+    </label>
   </div>
 </div>
 
@@ -448,6 +577,41 @@
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 
 <script>
+// ---- Settings ----
+var gpsStampEnabled = localStorage.getItem('snc_gps_stamp') !== 'false';
+var timestampEnabled = localStorage.getItem('snc_timestamp') !== 'false';
+
+document.getElementById('gearBtn').addEventListener('click', function() {
+  document.getElementById('settingsPanel').classList.toggle('open');
+});
+
+document.getElementById('toggleGPS').checked = gpsStampEnabled;
+document.getElementById('toggleTimestamp').checked = timestampEnabled;
+
+document.getElementById('toggleGPS').addEventListener('change', function() {
+  var toggle = this;
+  var action = toggle.checked ? 'ENABLE' : 'DISABLE';
+  if (!confirm('Are you sure you want to ' + action + ' the GPS stamp on photos?')) {
+    toggle.checked = !toggle.checked;
+    return;
+  }
+  gpsStampEnabled = toggle.checked;
+  localStorage.setItem('snc_gps_stamp', toggle.checked);
+  showToast('GPS stamp ' + (toggle.checked ? 'ON' : 'OFF'));
+});
+
+document.getElementById('toggleTimestamp').addEventListener('change', function() {
+  var toggle = this;
+  var action = toggle.checked ? 'ENABLE' : 'DISABLE';
+  if (!confirm('Are you sure you want to ' + action + ' the timestamp on photos?')) {
+    toggle.checked = !toggle.checked;
+    return;
+  }
+  timestampEnabled = toggle.checked;
+  localStorage.setItem('snc_timestamp', toggle.checked);
+  showToast('Timestamp ' + (toggle.checked ? 'ON' : 'OFF'));
+});
+
 // ---- Photo Labels & Cartoon Icons (inline SVG) ----
 const PHOTO_LABELS = [
   'Storage 1',
@@ -630,69 +794,78 @@ async function reverseGeocode(lat, lng) {
 }
 
 function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
-  var panelH = Math.round(h * 0.18);
-  if (panelH < 100) panelH = 100;
+  var hasGPS = gps.source !== 'off' && (gps.lat !== 0 || gps.lng !== 0);
+  var hasTimestamp = timestamp && timestamp.length > 0;
+  if (!hasGPS && !hasTimestamp) return;
+
+  var panelH = hasGPS ? Math.round(h * 0.18) : Math.round(h * 0.06);
+  if (hasGPS && panelH < 100) panelH = 100;
+  if (!hasGPS && panelH < 36) panelH = 36;
   var y0 = h - panelH;
 
-  // Semi-transparent background
   ctx.fillStyle = 'rgba(0,0,0,0.65)';
   ctx.fillRect(0, y0, w, panelH);
 
   var fs = Math.max(12, Math.round(w * 0.028));
   var fsLarge = Math.round(fs * 1.5);
   var pad = Math.round(w * 0.03);
-  var midX = Math.round(w * 0.52);
 
-  // Left side: address, city, region, country
-  ctx.fillStyle = '#cccccc';
-  ctx.font = fs + 'px sans-serif';
-  var shortAddr = geo.display.length > 55 ? geo.display.substring(0, 55) + '...' : geo.display;
-  ctx.fillText(shortAddr, pad, y0 + pad + fs);
+  if (hasGPS) {
+    var midX = Math.round(w * 0.52);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold ' + fsLarge + 'px sans-serif';
-  ctx.fillText(geo.city, pad, y0 + pad + fs + fsLarge + 6);
-  ctx.fillText(geo.region, pad, y0 + pad + fs + fsLarge * 2 + 12);
-  ctx.fillText(geo.country, pad, y0 + pad + fs + fsLarge * 3 + 18);
+    // Left side: address, city, region, country
+    ctx.fillStyle = '#cccccc';
+    ctx.font = fs + 'px sans-serif';
+    var shortAddr = geo.display.length > 55 ? geo.display.substring(0, 55) + '...' : geo.display;
+    ctx.fillText(shortAddr, pad, y0 + pad + fs);
 
-  // Right side: coordinate table
-  var tblX = midX;
-  var tblY = y0 + pad;
-  var rowH = Math.round(panelH * 0.22);
-  var col1W = Math.round((w - midX - pad) * 0.42);
-  var col2W = Math.round((w - midX - pad) * 0.42);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + fsLarge + 'px sans-serif';
+    ctx.fillText(geo.city, pad, y0 + pad + fs + fsLarge + 6);
+    ctx.fillText(geo.region, pad, y0 + pad + fs + fsLarge * 2 + 12);
+    ctx.fillText(geo.country, pad, y0 + pad + fs + fsLarge * 3 + 18);
 
-  // Header
-  ctx.fillStyle = 'rgba(255,255,255,0.15)';
-  ctx.fillRect(tblX, tblY, w - midX - pad, rowH);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold ' + fs + 'px sans-serif';
-  ctx.fillText('Decimal', tblX + pad, tblY + rowH - 4);
-  ctx.fillText('DMS', tblX + col1W + pad, tblY + rowH - 4);
+    // Right side: coordinate table
+    var tblX = midX;
+    var tblY = y0 + pad;
+    var rowH = Math.round(panelH * 0.22);
+    var col1W = Math.round((w - midX - pad) * 0.42);
 
-  // Latitude row
-  var r2y = tblY + rowH + 2;
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(tblX, r2y, w - midX - pad, rowH);
-  ctx.fillStyle = '#cccccc';
-  ctx.font = fs + 'px sans-serif';
-  ctx.fillText('Lat ' + gps.lat.toFixed(6), tblX + pad, r2y + rowH - 4);
-  ctx.fillText(decToDMS(gps.lat, true), tblX + col1W + pad, r2y + rowH - 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(tblX, tblY, w - midX - pad, rowH);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + fs + 'px sans-serif';
+    ctx.fillText('Decimal', tblX + pad, tblY + rowH - 4);
+    ctx.fillText('DMS', tblX + col1W + pad, tblY + rowH - 4);
 
-  // Longitude row
-  var r3y = r2y + rowH + 2;
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(tblX, r3y, w - midX - pad, rowH);
-  ctx.fillStyle = '#cccccc';
-  ctx.fillText('Lng ' + gps.lng.toFixed(6), tblX + pad, r3y + rowH - 4);
-  ctx.fillText(decToDMS(gps.lng, false), tblX + col1W + pad, r3y + rowH - 4);
+    var r2y = tblY + rowH + 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(tblX, r2y, w - midX - pad, rowH);
+    ctx.fillStyle = '#cccccc';
+    ctx.font = fs + 'px sans-serif';
+    ctx.fillText('Lat ' + gps.lat.toFixed(6), tblX + pad, r2y + rowH - 4);
+    ctx.fillText(decToDMS(gps.lat, true), tblX + col1W + pad, r2y + rowH - 4);
 
-  // Timestamp and GPS source at very bottom
-  ctx.fillStyle = '#999999';
-  ctx.font = (fs - 2) + 'px sans-serif';
-  ctx.fillText(timestamp, pad, h - 4);
-  var srcLabel = gps.source === 'live' ? 'GPS Live' : (gps.source === 'cached' ? 'GPS Cached' : 'No GPS');
-  ctx.fillText(srcLabel, w - pad - ctx.measureText(srcLabel).width, h - 4);
+    var r3y = r2y + rowH + 2;
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(tblX, r3y, w - midX - pad, rowH);
+    ctx.fillStyle = '#cccccc';
+    ctx.fillText('Lng ' + gps.lng.toFixed(6), tblX + pad, r3y + rowH - 4);
+    ctx.fillText(decToDMS(gps.lng, false), tblX + col1W + pad, r3y + rowH - 4);
+
+    // GPS source label
+    var srcLabel = gps.source === 'live' ? 'GPS Live' : (gps.source === 'cached' ? 'GPS Cached' : 'No GPS');
+    ctx.fillStyle = '#999999';
+    ctx.font = (fs - 2) + 'px sans-serif';
+    ctx.fillText(srcLabel, w - pad - ctx.measureText(srcLabel).width, h - 4);
+  }
+
+  // Timestamp
+  if (hasTimestamp) {
+    ctx.fillStyle = '#999999';
+    ctx.font = (fs - 2) + 'px sans-serif';
+    ctx.fillText(timestamp, pad, h - 4);
+  }
 }
 
 // ---- Photo Compression with GPS Stamp ----
@@ -727,12 +900,16 @@ async function compressPhoto(file) {
       var ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
 
-      // Always burn overlay onto photo
-      var now = new Date();
-      var ts = now.toLocaleString('en-PH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' });
-      console.log('GPS STAMP:', gps.source, gps.lat + ',' + gps.lng, 'geo:', geo.city);
-      if (gps.source === 'none') { geo.city = 'No GPS Available'; geo.region = ''; geo.country = 'Philippines'; }
-      drawGPSOverlay(ctx, w, h, gps, geo, ts);
+      // Burn overlay based on settings
+      if (gpsStampEnabled || timestampEnabled) {
+        var now = new Date();
+        var ts = timestampEnabled ? now.toLocaleString('en-PH', { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '';
+        console.log('GPS STAMP:', gps.source, gps.lat + ',' + gps.lng, 'geo:', geo.city);
+        if (gps.source === 'none') { geo.city = 'No GPS Available'; geo.region = ''; geo.country = 'Philippines'; }
+        var gpsForOverlay = gpsStampEnabled ? gps : null;
+        var geoForOverlay = gpsStampEnabled ? geo : { display: '', city: '', region: '', country: '' };
+        drawGPSOverlay(ctx, w, h, gpsForOverlay || { lat: 0, lng: 0, source: 'off' }, geoForOverlay, ts);
+      }
 
       resolve(canvas.toDataURL('image/jpeg', COMPRESS_QUALITY));
     };
