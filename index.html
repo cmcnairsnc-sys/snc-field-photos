@@ -722,6 +722,11 @@
       <span class="toggle-slider"></span>
     </label>
   </div>
+  <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+    <div style="font-size:13px;color:var(--text-light);margin-bottom:4px">Assigned Vehicle</div>
+    <div id="settingsVehicle" style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:8px"></div>
+    <button id="changeVehicleBtn" style="width:100%;padding:10px;background:var(--border);color:var(--text);border:none;border-radius:var(--radius);font-size:13px;font-weight:600;cursor:pointer">Change Vehicle</button>
+  </div>
 </div>
 
 <!-- JOBS PAGE -->
@@ -810,6 +815,8 @@ var APP_VERSION = 'v2.0.0';
 var CHANGELOG = [
   { ver: 'v2.0.0', date: '2026-12-29', changes: [
     'Detrack job list integration: today\'s scheduled collections appear automatically',
+    'Vehicle binding: each phone locked to one vehicle, sees only its own jobs',
+    'Vehicle selector on first use, changeable in settings with confirmation',
     'Drivers tap a job from the list instead of typing store names',
     'Job cards match Detrack app colors and layout (In Progress, Completed, Failed)',
     'Jobs marked "Photos Done" after submission',
@@ -894,7 +901,23 @@ var gpsStampEnabled = localStorage.getItem('snc_gps_stamp') !== 'false';
 var timestampEnabled = localStorage.getItem('snc_timestamp') !== 'false';
 
 document.getElementById('gearBtn').addEventListener('click', function() {
+  document.getElementById('settingsVehicle').textContent = assignedVehicle || 'Not assigned';
   document.getElementById('settingsPanel').classList.toggle('open');
+});
+
+document.getElementById('changeVehicleBtn').addEventListener('click', function() {
+  if (!confirm('Change vehicle assignment? This requires admin approval in the field.')) return;
+  var vehicles = [];
+  detrackJobs.forEach(function(j) {
+    var v = j.assign_to || '';
+    if (v && vehicles.indexOf(v) < 0) vehicles.push(v);
+  });
+  if (vehicles.length > 0) {
+    document.getElementById('settingsPanel').classList.remove('open');
+    showVehicleSelector(vehicles);
+  } else {
+    showToast('Load jobs first to see available vehicles');
+  }
 });
 
 document.getElementById('toggleGPS').checked = gpsStampEnabled;
@@ -1652,6 +1675,31 @@ window.addEventListener('offline', function() {
   showToast('Offline - photos will queue');
 });
 
+// ---- Vehicle Assignment ----
+var assignedVehicle = localStorage.getItem('snc_vehicle') || '';
+
+function showVehicleSelector(vehicles) {
+  var modal = document.getElementById('changelogModal');
+  var content = document.getElementById('changelogContent');
+  content.innerHTML = '<div style="margin-bottom:12px;font-weight:700;font-size:15px">Select Your Vehicle</div>' +
+    '<div style="margin-bottom:12px;font-size:13px;color:var(--text-light)">This phone will only show jobs assigned to the selected vehicle.</div>' +
+    vehicles.map(function(v) {
+      return '<div style="padding:12px;margin-bottom:8px;background:rgba(255,255,255,0.08);border-radius:8px;cursor:pointer;border:2px solid ' + (v === assignedVehicle ? 'var(--green)' : 'transparent') + '" onclick="setVehicle(\'' + v.replace(/'/g, "\\'") + '\')">' +
+        '<div style="font-weight:600">' + v + '</div>' +
+      '</div>';
+    }).join('') +
+    '';
+  modal.style.display = 'block';
+}
+
+function setVehicle(v) {
+  assignedVehicle = v;
+  localStorage.setItem('snc_vehicle', v);
+  document.getElementById('changelogModal').style.display = 'none';
+  renderJobsList();
+  showToast(v ? 'Vehicle: ' + v : 'Showing all vehicles');
+}
+
 // ---- Detrack Jobs ----
 var selectedJob = null;
 var detrackJobs = [];
@@ -1699,7 +1747,17 @@ async function fetchDetrackJobs() {
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     var result = await resp.json();
     detrackJobs = (result.data || result.jobs || []);
-    if (Array.isArray(result) ) detrackJobs = result;
+    if (Array.isArray(result)) detrackJobs = result;
+
+    // On first use, show vehicle selector
+    if (!assignedVehicle && detrackJobs.length > 0) {
+      var vehicles = [];
+      detrackJobs.forEach(function(j) {
+        var v = j.assign_to || '';
+        if (v && vehicles.indexOf(v) < 0) vehicles.push(v);
+      });
+      if (vehicles.length > 0) showVehicleSelector(vehicles);
+    }
     renderJobsList();
   } catch(e) {
     document.getElementById('jobsError').textContent = 'Could not load jobs: ' + e.message;
@@ -1710,14 +1768,22 @@ async function fetchDetrackJobs() {
 
 function renderJobsList() {
   var list = document.getElementById('jobsList');
-  if (!detrackJobs.length) {
-    list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-light)">No collections scheduled for today</div>';
+
+  // Filter by assigned vehicle - strict, no bypass
+  var filtered = assignedVehicle ? detrackJobs.filter(function(j) { return j.assign_to === assignedVehicle; }) : detrackJobs;
+
+  // Show vehicle in date label
+  document.getElementById('jobsDateLabel').textContent = getTodayStr() + (assignedVehicle ? ' | ' + assignedVehicle : '');
+
+  if (!filtered.length) {
+    list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-light)">' +
+      (assignedVehicle ? 'No collections for ' + assignedVehicle + ' today' : 'No collections scheduled for today') + '</div>';
     return;
   }
   // Get completed photo submissions to mark jobs done
   var doneJobs = JSON.parse(localStorage.getItem('snc_done_jobs') || '[]');
 
-  list.innerHTML = detrackJobs.map(function(job, idx) {
+  list.innerHTML = filtered.map(function(job, idx) {
     var doNum = job.do_number || job.tracking_number || '';
     var store = job.address || job.deliver_to_collect_from || '';
     var vehicle = job.assign_to || '';
@@ -1744,7 +1810,7 @@ function renderJobsList() {
   list.querySelectorAll('.job-card').forEach(function(card) {
     card.addEventListener('click', function() {
       var idx = parseInt(this.dataset.idx);
-      selectJob(detrackJobs[idx]);
+      selectJob(filtered[idx]);
     });
   });
 }
