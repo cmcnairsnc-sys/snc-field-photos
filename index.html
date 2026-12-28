@@ -292,6 +292,10 @@
     opacity: 0.8;
   }
 
+  /* Day toggle */
+  .day-toggle { background:transparent; color:var(--text-light); }
+  .day-toggle.selected { background:var(--green); color:#fff; border-radius:var(--radius); }
+
   /* Detrack-style job cards */
   .job-card {
     background: var(--card);
@@ -732,9 +736,13 @@
 <!-- JOBS PAGE -->
 <div class="page active" id="jobsPage">
   <div class="container">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <div class="section-label" style="margin:0">Today's Collections</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <div class="section-label" style="margin:0">Collections</div>
       <button id="refreshJobsBtn" style="background:none;border:none;font-size:20px;color:var(--text-light);cursor:pointer;padding:4px">&#x21BB;</button>
+    </div>
+    <div style="display:flex;gap:0;margin-bottom:12px;background:var(--border);border-radius:var(--radius);overflow:hidden">
+      <button class="day-toggle active" id="toggleYesterday" style="flex:1;padding:8px 0;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s">Yesterday</button>
+      <button class="day-toggle active" id="toggleToday" style="flex:1;padding:8px 0;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s">Today</button>
     </div>
     <div id="jobsDateLabel" style="font-size:12px;color:var(--text-light);margin-bottom:12px"></div>
     <div id="jobsList"></div>
@@ -1703,11 +1711,32 @@ function setVehicle(v) {
 // ---- Detrack Jobs ----
 var selectedJob = null;
 var detrackJobs = [];
+var jobsDayOffset = 0; // 0 = today, -1 = yesterday
 
-function getTodayStr() {
+function getDateStr(offset) {
   var d = new Date();
+  d.setDate(d.getDate() + (offset || 0));
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
+
+function getTodayStr() { return getDateStr(0); }
+
+function updateDayToggle() {
+  document.getElementById('toggleToday').classList.toggle('selected', jobsDayOffset === 0);
+  document.getElementById('toggleYesterday').classList.toggle('selected', jobsDayOffset === -1);
+}
+
+document.getElementById('toggleToday').addEventListener('click', function() {
+  jobsDayOffset = 0;
+  updateDayToggle();
+  fetchDetrackJobs();
+});
+
+document.getElementById('toggleYesterday').addEventListener('click', function() {
+  jobsDayOffset = -1;
+  updateDayToggle();
+  fetchDetrackJobs();
+});
 
 function statusClass(status) {
   var s = (status || '').toLowerCase().replace(/\s+/g, '-');
@@ -1732,8 +1761,9 @@ function statusLabel(status) {
 }
 
 async function fetchDetrackJobs() {
-  var dateStr = getTodayStr();
-  document.getElementById('jobsDateLabel').textContent = dateStr;
+  var dateStr = getDateStr(jobsDayOffset);
+  updateDayToggle();
+  document.getElementById('jobsDateLabel').textContent = dateStr + (assignedVehicle ? ' | ' + assignedVehicle : '');
   document.getElementById('jobsLoading').style.display = 'block';
   document.getElementById('jobsError').style.display = 'none';
   document.getElementById('jobsList').innerHTML = '';
@@ -1773,11 +1803,12 @@ function renderJobsList() {
   var filtered = assignedVehicle ? detrackJobs.filter(function(j) { return j.assign_to === assignedVehicle; }) : detrackJobs;
 
   // Show vehicle in date label
-  document.getElementById('jobsDateLabel').textContent = getTodayStr() + (assignedVehicle ? ' | ' + assignedVehicle : '');
+  var dayLabel = jobsDayOffset === -1 ? 'yesterday' : 'today';
+  document.getElementById('jobsDateLabel').textContent = getDateStr(jobsDayOffset) + (assignedVehicle ? ' | ' + assignedVehicle : '');
 
   if (!filtered.length) {
     list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-light)">' +
-      (assignedVehicle ? 'No collections for ' + assignedVehicle + ' today' : 'No collections scheduled for today') + '</div>';
+      (assignedVehicle ? 'No collections for ' + assignedVehicle + ' ' + dayLabel : 'No collections scheduled for ' + dayLabel) + '</div>';
     return;
   }
   // Get completed photo submissions to mark jobs done
