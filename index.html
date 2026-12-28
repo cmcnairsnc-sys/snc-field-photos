@@ -638,7 +638,7 @@
 
 <div class="settings-panel" id="settingsPanel">
   <h3>&#x2699; Settings</h3>
-  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.5.1</div>
+  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.6.0</div>
   <div class="toggle-row">
     <div>
       <div class="toggle-label">GPS Stamp</div>
@@ -731,8 +731,13 @@
 
 <script>
 // ---- Version & Changelog ----
-var APP_VERSION = 'v1.5.1';
+var APP_VERSION = 'v1.6.0';
 var CHANGELOG = [
+  { ver: 'v1.6.0', date: '2026-12-29', changes: [
+    'All 10 photos are now mandatory before submission',
+    'Submit button shows required count (e.g. 3/10 required)',
+    'Button stays disabled until all 10 photo slots are filled'
+  ]},
   { ver: 'v1.5.1', date: '2026-12-28', changes: [
     'GPS fix: tries WiFi/cell tower positioning first (works indoors and malls)',
     'Increased GPS timeout from 5s to 10-15s for better indoor accuracy',
@@ -1258,8 +1263,12 @@ function updateSubmitBtn() {
   const btn = document.getElementById('submitBtn');
   const storeVal = document.getElementById('storeInput').value.trim();
   const photosFilled = currentPhotos.filter(p => p !== null && p !== undefined).length;
-  btn.disabled = !storeVal || photosFilled === 0;
-  document.getElementById('submitCount').textContent = photosFilled > 0 ? '(' + photosFilled + ' photos)' : '';
+  btn.disabled = !storeVal || photosFilled < MAX_PHOTOS;
+  if (photosFilled === MAX_PHOTOS && storeVal) {
+    document.getElementById('submitCount').textContent = '(' + photosFilled + ' photos)';
+  } else {
+    document.getElementById('submitCount').textContent = photosFilled > 0 ? '(' + photosFilled + '/' + MAX_PHOTOS + ' required)' : '';
+  }
 }
 
 function showToast(msg, duration) {
