@@ -638,6 +638,7 @@
 
 <div class="settings-panel" id="settingsPanel">
   <h3>&#x2699; Settings</h3>
+  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.4.0</div>
   <div class="toggle-row">
     <div>
       <div class="toggle-label">GPS Stamp</div>
@@ -716,10 +717,80 @@
 
 <div class="toast" id="toast"></div>
 
+<div id="changelogModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.6);overflow-y:auto;-webkit-overflow-scrolling:touch">
+  <div style="max-width:480px;margin:40px auto;background:var(--card);border-radius:var(--radius);padding:20px;color:var(--text)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h3 style="font-size:16px">Changelog</h3>
+      <button id="closeChangelog" style="background:none;border:none;font-size:22px;color:var(--text-light);cursor:pointer">&times;</button>
+    </div>
+    <div id="changelogContent" style="font-size:13px;line-height:1.6"></div>
+  </div>
+</div>
+
 <input type="file" id="cameraInput" accept="image/*" capture="environment">
 
 <script>
-// Lock screen removed - crew selector will come with Detrack integration
+// ---- Version & Changelog ----
+var APP_VERSION = 'v1.4.0';
+var CHANGELOG = [
+  { ver: 'v1.4.0', date: '2026-12-28', changes: [
+    'Added version number and changelog in settings',
+    'GPS overlay layout fix: full-width address line, no overlap with coordinate table',
+    'Deferred Monday.com token prompt to fix iOS PWA black screen'
+  ]},
+  { ver: 'v1.3.0', date: '2026-12-26', changes: [
+    'New app icon: camera + GPS pin design on SNC green',
+    'Replaced PNG photo box icons with clean inline SVGs (crisp at any resolution)',
+    'Icon display size increased to 80px',
+    'Added apple-touch-icon for iOS home screen',
+    'Service worker cache bumped to v4'
+  ]},
+  { ver: 'v1.2.0', date: '2026-12-26', changes: [
+    'GPS coordinate overlay burned onto photos (address, city, country, decimal + DMS, timestamp)',
+    'Reverse geocoding via OpenStreetMap Nominatim',
+    'GPS caching in localStorage for offline fallback',
+    'Settings gear with toggles: GPS stamp, timestamp, night mode',
+    'Poka-yoke confirmation dialogs on GPS/timestamp toggles',
+    'Timestamps in 24h clock, ISO 8601 format (YYYY-MM-DD HH:MM:SS)',
+    'Photo filename format: StoreName-YYYY-MM-DD-PhotoLabel.jpg'
+  ]},
+  { ver: 'v1.1.0', date: '2026-12-25', changes: [
+    'Photos upload as numbered subitems on Monday.com',
+    'Rate limiting: 1.5s delay between uploads, 3 retries with 3s backoff',
+    'Fixed subitem file column targeting (file_mmac7szt)',
+    '10 HWMS photo categories: Storage 1/2, Hauling 1/2, Weighing, Store Manager, Truck Front/Back/Left/Right'
+  ]},
+  { ver: 'v1.0.0', date: '2026-12-24', changes: [
+    'Initial PWA release',
+    'Offline-first with IndexedDB queue and auto-sync',
+    'Monday.com API integration for photo uploads',
+    'Service worker with network-first caching strategy'
+  ]}
+];
+
+document.getElementById('versionBtn').textContent = APP_VERSION;
+document.getElementById('versionBtn').addEventListener('click', function() {
+  var html = '';
+  CHANGELOG.forEach(function(entry) {
+    html += '<div style="margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">';
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
+    html += '<strong style="font-size:14px;color:var(--green-light)">' + entry.ver + '</strong>';
+    html += '<span style="font-size:11px;color:var(--text-light)">' + entry.date + '</span>';
+    html += '</div>';
+    entry.changes.forEach(function(c) {
+      html += '<div style="padding-left:8px;margin-bottom:3px;color:var(--text)">&bull; ' + c + '</div>';
+    });
+    html += '</div>';
+  });
+  document.getElementById('changelogContent').innerHTML = html;
+  document.getElementById('changelogModal').style.display = 'block';
+});
+document.getElementById('closeChangelog').addEventListener('click', function() {
+  document.getElementById('changelogModal').style.display = 'none';
+});
+document.getElementById('changelogModal').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
 
 // ---- Settings ----
 var gpsStampEnabled = localStorage.getItem('snc_gps_stamp') !== 'false';
