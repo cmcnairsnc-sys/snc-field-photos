@@ -307,7 +307,7 @@
     transition: border-color 0.2s;
   }
   .job-card:active { border-color: var(--green); }
-  .job-card.done { opacity: 0.5; }
+  .job-card.done { opacity: 0.5; pointer-events: auto; cursor: not-allowed; }
   .job-card-header {
     padding: 12px 14px 8px;
     display: flex;
@@ -1825,7 +1825,7 @@ function renderJobsList() {
     return '<div class="job-card' + (isDone ? ' done' : '') + '" data-idx="' + idx + '">' +
       '<div class="job-card-header">' +
         '<div>' +
-          '<div class="job-card-do">Collection: ' + doNum + (isDone ? '<span class="job-card-photos-badge">Photos Done</span>' : '') + '</div>' +
+          '<div class="job-card-do">Collection: ' + doNum + (isDone ? '<span class="job-card-photos-badge">&#x1F512; Submitted</span>' : '') + '</div>' +
           '<div class="job-card-date">' + date + '</div>' +
         '</div>' +
         '<span class="job-card-status ' + statusClass(status) + '">' + statusLabel(status) + '</span>' +
@@ -1837,9 +1837,13 @@ function renderJobsList() {
     '</div>';
   }).join('');
 
-  // Add click handlers
+  // Add click handlers - block submitted jobs
   list.querySelectorAll('.job-card').forEach(function(card) {
     card.addEventListener('click', function() {
+      if (this.classList.contains('done')) {
+        showToast('Photos already submitted. Cannot be amended.');
+        return;
+      }
       var idx = parseInt(this.dataset.idx);
       selectJob(filtered[idx]);
     });
