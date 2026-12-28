@@ -1,4 +1,4 @@
-const CACHE_NAME = 'snc-photos-v8';
+const CACHE_NAME = 'snc-photos-v9';
 const BASE = self.location.pathname.replace(/sw\.js$/, '');
 
 // Install - take over immediately

@@ -292,6 +292,59 @@
     opacity: 0.8;
   }
 
+  /* Detrack-style job cards */
+  .job-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid var(--border);
+    transition: border-color 0.2s;
+  }
+  .job-card:active { border-color: var(--green); }
+  .job-card.done { opacity: 0.5; }
+  .job-card-header {
+    padding: 12px 14px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .job-card-do { font-weight: 700; font-size: 14px; color: var(--text); }
+  .job-card-date { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+  .job-card-status {
+    font-size: 11px;
+    font-weight: 600;
+    color: white;
+    padding: 3px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .status-in-progress { background: #2962FF; }
+  .status-completed { background: #4CAF50; }
+  .status-partially-completed { background: #FF9800; }
+  .status-failed { background: #E53935; }
+  .status-info-received { background: #9E9E9E; }
+  .status-on-hold { background: #009688; }
+  .status-unassigned { background: #90CAF9; color: #333; }
+  .job-card-body {
+    padding: 0 14px 12px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .job-card-body .jcb-label { color: var(--text-light); }
+  .job-card-photos-badge {
+    display: inline-block;
+    background: var(--green);
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-left: 8px;
+  }
+
   .queue-section { margin-top: 24px; }
 
   .queue-item {
@@ -638,7 +691,7 @@
 
 <div class="settings-panel" id="settingsPanel">
   <h3>&#x2699; Settings</h3>
-  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.6.0</div>
+  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v2.0.0</div>
   <div class="toggle-row">
     <div>
       <div class="toggle-label">GPS Stamp</div>
@@ -671,21 +724,39 @@
   </div>
 </div>
 
-<!-- CAPTURE PAGE -->
-<div class="page active" id="capturePage">
+<!-- JOBS PAGE -->
+<div class="page active" id="jobsPage">
   <div class="container">
-    <div class="section-label">Job Details</div>
-
-    <div class="field-wrap">
-      <label>Store Name / Code</label>
-      <input type="text" id="storeInput" placeholder="e.g. JB MANDURRIAO 3558" autocomplete="off" autocorrect="off" spellcheck="false">
-      <div class="hint">From Detrack job sheet or manifest</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="section-label" style="margin:0">Today's Collections</div>
+      <button id="refreshJobsBtn" style="background:none;border:none;font-size:20px;color:var(--text-light);cursor:pointer;padding:4px">&#x21BB;</button>
     </div>
-
-    <div class="field-wrap">
-      <label>Date</label>
-      <input type="date" id="dateInput">
+    <div id="jobsDateLabel" style="font-size:12px;color:var(--text-light);margin-bottom:12px"></div>
+    <div id="jobsList"></div>
+    <div id="jobsLoading" style="text-align:center;padding:40px;color:var(--text-light);display:none">Loading jobs...</div>
+    <div id="jobsError" style="text-align:center;padding:40px;color:#e74c3c;display:none"></div>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+      <div class="section-label" style="margin-top:0;margin-bottom:8px">Manual Entry</div>
+      <div class="field-wrap" style="margin-bottom:0">
+        <input type="text" id="manualStoreInput" placeholder="Store Name / Code" autocomplete="off" autocorrect="off" spellcheck="false" style="font-size:14px;padding:10px 12px">
+      </div>
+      <button id="manualEntryBtn" style="margin-top:8px;width:100%;padding:10px;background:var(--green);color:white;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;opacity:0.5" disabled>Open Photo Capture</button>
     </div>
+  </div>
+</div>
+
+<!-- CAPTURE PAGE -->
+<div class="page" id="capturePage">
+  <div class="container">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <button id="backToJobsBtn" style="background:none;border:none;font-size:22px;color:var(--text);cursor:pointer;padding:4px">&larr;</button>
+      <div class="section-label" style="margin:0">Photo Capture</div>
+    </div>
+    <div id="selectedJobInfo" style="background:var(--card);border:2px solid var(--green);border-radius:var(--radius);padding:12px;margin-bottom:12px"></div>
+
+    <input type="hidden" id="storeInput">
+    <input type="hidden" id="dateInput">
+    <input type="hidden" id="selectedDoNumber">
 
     <div class="section-label">Photos <span id="photoCount">(0 / 10)</span></div>
     <div class="photo-grid" id="photoGrid"></div>
@@ -705,7 +776,11 @@
 </div>
 
 <div class="tab-bar">
-  <button class="tab active" data-page="capturePage">
+  <button class="tab active" data-page="jobsPage">
+    <span class="tab-icon">&#128203;</span>
+    Jobs
+  </button>
+  <button class="tab" data-page="capturePage" style="display:none" id="captureTab">
     <span class="tab-icon">&#128247;</span>
     Capture
   </button>
@@ -731,12 +806,16 @@
 
 <script>
 // ---- Version & Changelog ----
-var APP_VERSION = 'v1.6.0';
+var APP_VERSION = 'v2.0.0';
 var CHANGELOG = [
-  { ver: 'v1.6.0', date: '2026-12-29', changes: [
-    'All 10 photos are now mandatory before submission',
-    'Submit button shows required count (e.g. 3/10 required)',
-    'Button stays disabled until all 10 photo slots are filled'
+  { ver: 'v2.0.0', date: '2026-12-29', changes: [
+    'Detrack job list integration: today\'s scheduled collections appear automatically',
+    'Drivers tap a job from the list instead of typing store names',
+    'Job cards match Detrack app colors and layout (In Progress, Completed, Failed)',
+    'Jobs marked "Photos Done" after submission',
+    'Manual entry option still available for unscheduled collections',
+    'Back button with unsaved photo warning',
+    'All 10 photos mandatory before submission'
   ]},
   { ver: 'v1.5.1', date: '2026-12-28', changes: [
     'GPS fix: tries WiFi/cell tower positioning first (works indoors and malls)',
@@ -1516,23 +1595,34 @@ async function handleSubmit(e) {
 
   try {
     var storeName = document.getElementById('storeInput').value.trim();
-    var jobDate = document.getElementById('dateInput').value;
+    var jobDate = document.getElementById('dateInput').value || getTodayStr();
+    var doNumber = document.getElementById('selectedDoNumber').value || '';
     var photos = currentPhotos.filter(p => p !== null && p !== undefined);
 
-    if (!storeName || photos.length === 0) {
+    if (!storeName || photos.length < MAX_PHOTOS) {
       submitLock = false;
       return;
     }
 
     await saveSubmission(storeName, jobDate, photos);
 
-    currentPhotos = [];
+    // Mark job as done
+    if (doNumber) markJobDone(doNumber);
+
+    currentPhotos = new Array(MAX_PHOTOS).fill(null);
     document.getElementById('storeInput').value = '';
+    document.getElementById('selectedDoNumber').value = '';
+    selectedJob = null;
     renderPhotoGrid();
     updateSubmitBtn();
     await updatePendingBadge();
 
     showToast(storeName.toUpperCase() + ' queued (' + photos.length + ' photos)');
+
+    // Return to jobs list
+    document.getElementById('captureTab').style.display = 'none';
+    showPage('jobsPage');
+    renderJobsList();
 
     trySync();
   } catch(err) {
@@ -1544,11 +1634,9 @@ async function handleSubmit(e) {
 // Tab navigation
 document.querySelectorAll('.tab').forEach(function(tab) {
   tab.addEventListener('click', function() {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-    tab.classList.add('active');
-    document.getElementById(tab.dataset.page).classList.add('active');
+    showPage(tab.dataset.page);
     if (tab.dataset.page === 'queuePage') renderQueue();
+    if (tab.dataset.page === 'jobsPage') renderJobsList();
   });
 });
 
@@ -1564,20 +1652,194 @@ window.addEventListener('offline', function() {
   showToast('Offline - photos will queue');
 });
 
+// ---- Detrack Jobs ----
+var selectedJob = null;
+var detrackJobs = [];
+
+function getTodayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function statusClass(status) {
+  var s = (status || '').toLowerCase().replace(/\s+/g, '-');
+  if (s === 'in_progress' || s === 'in-progress') return 'status-in-progress';
+  if (s === 'completed') return 'status-completed';
+  if (s === 'partially_completed' || s === 'partially-completed') return 'status-partially-completed';
+  if (s === 'failed') return 'status-failed';
+  if (s === 'info_received' || s === 'info-received') return 'status-info-received';
+  if (s === 'on_hold' || s === 'on-hold') return 'status-on-hold';
+  return 'status-unassigned';
+}
+
+function statusLabel(status) {
+  var s = (status || '').toLowerCase();
+  if (s === 'in_progress') return 'In Progress';
+  if (s === 'completed') return 'Completed';
+  if (s === 'partially_completed') return 'Partially Completed';
+  if (s === 'failed') return 'Failed';
+  if (s === 'info_received') return 'Info Received';
+  if (s === 'on_hold') return 'On Hold';
+  return status || 'Unassigned';
+}
+
+async function fetchDetrackJobs() {
+  var dateStr = getTodayStr();
+  document.getElementById('jobsDateLabel').textContent = dateStr;
+  document.getElementById('jobsLoading').style.display = 'block';
+  document.getElementById('jobsError').style.display = 'none';
+  document.getElementById('jobsList').innerHTML = '';
+
+  try {
+    var resp = await fetch(PROXY_URL + '/detrack/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-App-Secret': APP_SECRET },
+      body: JSON.stringify({ date: dateStr })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var result = await resp.json();
+    detrackJobs = (result.data || result.jobs || []);
+    if (Array.isArray(result) ) detrackJobs = result;
+    renderJobsList();
+  } catch(e) {
+    document.getElementById('jobsError').textContent = 'Could not load jobs: ' + e.message;
+    document.getElementById('jobsError').style.display = 'block';
+  }
+  document.getElementById('jobsLoading').style.display = 'none';
+}
+
+function renderJobsList() {
+  var list = document.getElementById('jobsList');
+  if (!detrackJobs.length) {
+    list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-light)">No collections scheduled for today</div>';
+    return;
+  }
+  // Get completed photo submissions to mark jobs done
+  var doneJobs = JSON.parse(localStorage.getItem('snc_done_jobs') || '[]');
+
+  list.innerHTML = detrackJobs.map(function(job, idx) {
+    var doNum = job.do_number || job.tracking_number || '';
+    var store = job.address || job.deliver_to_collect_from || '';
+    var vehicle = job.assign_to || '';
+    var status = job.status || '';
+    var date = job.date || '';
+    var isDone = doneJobs.indexOf(doNum) >= 0;
+
+    return '<div class="job-card' + (isDone ? ' done' : '') + '" data-idx="' + idx + '">' +
+      '<div class="job-card-header">' +
+        '<div>' +
+          '<div class="job-card-do">Collection: ' + doNum + (isDone ? '<span class="job-card-photos-badge">Photos Done</span>' : '') + '</div>' +
+          '<div class="job-card-date">' + date + '</div>' +
+        '</div>' +
+        '<span class="job-card-status ' + statusClass(status) + '">' + statusLabel(status) + '</span>' +
+      '</div>' +
+      '<div class="job-card-body">' +
+        '<div><span class="jcb-label">Address:</span> ' + store + '</div>' +
+        '<div><span class="jcb-label">Vehicle:</span> ' + vehicle + '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  // Add click handlers
+  list.querySelectorAll('.job-card').forEach(function(card) {
+    card.addEventListener('click', function() {
+      var idx = parseInt(this.dataset.idx);
+      selectJob(detrackJobs[idx]);
+    });
+  });
+}
+
+function selectJob(job) {
+  selectedJob = job;
+  var store = job.address || job.deliver_to_collect_from || '';
+  var doNum = job.do_number || job.tracking_number || '';
+  var date = job.date || getTodayStr();
+  var vehicle = job.assign_to || '';
+
+  document.getElementById('storeInput').value = store;
+  document.getElementById('dateInput').value = date;
+  document.getElementById('selectedDoNumber').value = doNum;
+
+  document.getElementById('selectedJobInfo').innerHTML =
+    '<div style="font-weight:700;font-size:15px;margin-bottom:4px">' + store + '</div>' +
+    '<div style="font-size:12px;color:var(--text-light)">DO: ' + doNum + '</div>' +
+    '<div style="font-size:12px;color:var(--text-light)">Vehicle: ' + vehicle + ' &middot; ' + date + '</div>';
+
+  // Reset photos
+  currentPhotos = new Array(MAX_PHOTOS).fill(null);
+  renderPhotoGrid();
+  updateSubmitBtn();
+
+  // Show capture page
+  showPage('capturePage');
+  document.getElementById('captureTab').style.display = '';
+}
+
+function showPage(pageId) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.getElementById(pageId).classList.add('active');
+  document.querySelectorAll('.tab').forEach(function(t) {
+    t.classList.toggle('active', t.dataset.page === pageId);
+  });
+}
+
+// Back button
+document.getElementById('backToJobsBtn').addEventListener('click', function() {
+  if (currentPhotos.some(function(p) { return p !== null; })) {
+    if (!confirm('Go back? Unsaved photos will be lost.')) return;
+  }
+  selectedJob = null;
+  currentPhotos = new Array(MAX_PHOTOS).fill(null);
+  document.getElementById('captureTab').style.display = 'none';
+  showPage('jobsPage');
+});
+
+// Refresh jobs
+document.getElementById('refreshJobsBtn').addEventListener('click', fetchDetrackJobs);
+
+// Manual entry
+document.getElementById('manualStoreInput').addEventListener('input', function() {
+  document.getElementById('manualEntryBtn').disabled = !this.value.trim();
+  document.getElementById('manualEntryBtn').style.opacity = this.value.trim() ? '1' : '0.5';
+});
+
+document.getElementById('manualEntryBtn').addEventListener('click', function() {
+  var store = document.getElementById('manualStoreInput').value.trim();
+  if (!store) return;
+  selectJob({
+    address: store,
+    do_number: 'MANUAL-' + Date.now(),
+    date: getTodayStr(),
+    assign_to: 'Manual Entry',
+    status: 'in_progress'
+  });
+  document.getElementById('manualStoreInput').value = '';
+  document.getElementById('manualEntryBtn').disabled = true;
+  document.getElementById('manualEntryBtn').style.opacity = '0.5';
+});
+
+// Mark job done after successful submission
+function markJobDone(doNum) {
+  var done = JSON.parse(localStorage.getItem('snc_done_jobs') || '[]');
+  if (done.indexOf(doNum) < 0) done.push(doNum);
+  // Keep only last 200
+  if (done.length > 200) done = done.slice(-200);
+  localStorage.setItem('snc_done_jobs', JSON.stringify(done));
+}
+
 // ---- Init ----
 async function init() {
   await openDB();
   updateOnlineStatus();
-  // Set date to today
-  var today = new Date();
-  var yyyy = today.getFullYear();
-  var mm = String(today.getMonth() + 1).padStart(2, '0');
-  var dd = String(today.getDate()).padStart(2, '0');
-  document.getElementById('dateInput').value = yyyy + '-' + mm + '-' + dd;
 
   renderPhotoGrid();
   updateSubmitBtn();
   await updatePendingBadge();
+
+  // Load today's Detrack jobs
+  if (isOnline && APP_SECRET) {
+    fetchDetrackJobs();
+  }
 
   setInterval(trySync, SYNC_INTERVAL);
 
