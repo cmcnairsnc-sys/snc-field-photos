@@ -638,7 +638,7 @@
 
 <div class="settings-panel" id="settingsPanel">
   <h3>&#x2699; Settings</h3>
-  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.4.0</div>
+  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.5.0</div>
   <div class="toggle-row">
     <div>
       <div class="toggle-label">GPS Stamp</div>
@@ -731,8 +731,14 @@
 
 <script>
 // ---- Version & Changelog ----
-var APP_VERSION = 'v1.4.0';
+var APP_VERSION = 'v1.5.0';
 var CHANGELOG = [
+  { ver: 'v1.5.0', date: '2026-12-28', changes: [
+    'API tokens moved to secure Netlify proxy (snc-api-proxy.netlify.app)',
+    'Monday.com and Detrack API keys no longer stored on phones',
+    'App authenticates via shared secret instead of raw API token',
+    'Removed Monday.com token prompt on first launch'
+  ]},
   { ver: 'v1.4.0', date: '2026-12-28', changes: [
     'Added version number and changelog in settings',
     'GPS overlay layout fix: full-width address line, no overlap with coordinate table',
@@ -1289,16 +1295,14 @@ async function renderQueue() {
   }).join('');
 }
 
-// ---- Monday.com Config ----
-const MONDAY_API = 'https://api.monday.com/v2';
-let MONDAY_TOKEN = localStorage.getItem('snc_monday_token') || '';
-function askForToken() {
-  var t = prompt('Enter Monday.com API token (one-time setup):');
-  if (t) { MONDAY_TOKEN = t; localStorage.setItem('snc_monday_token', t); }
-}
-if (!MONDAY_TOKEN) {
-  // Defer prompt so it doesn't block app init on iOS PWA
-  setTimeout(askForToken, 500);
+// ---- API Proxy Config ----
+const PROXY_URL = 'https://snc-api-proxy.netlify.app/.netlify/functions/api';
+var APP_SECRET = localStorage.getItem('snc_app_secret') || '';
+if (!APP_SECRET) {
+  setTimeout(function() {
+    var s = prompt('Enter app access code (from your admin):');
+    if (s) { APP_SECRET = s; localStorage.setItem('snc_app_secret', s); }
+  }, 500);
 }
 const MONDAY_BOARD_ID = 18445513098;
 const MONDAY_COLUMNS = {
@@ -1321,31 +1325,46 @@ function dataURLtoBlob(dataUrl) {
   return new Blob([arr], { type: mime });
 }
 
+function dataURLtoBase64(dataUrl) {
+  return dataUrl.split(',')[1];
+}
+
 async function mondayQuery(query, variables) {
-  var resp = await fetch(MONDAY_API, {
+  var resp = await fetch(PROXY_URL + '/monday/query', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': MONDAY_TOKEN
+      'X-App-Secret': APP_SECRET
     },
     body: JSON.stringify({ query: query, variables: variables })
   });
-  if (!resp.ok) throw new Error('Monday API: ' + resp.status);
+  if (!resp.ok) throw new Error('Proxy API: ' + resp.status);
   var data = await resp.json();
   if (data.errors) throw new Error(data.errors[0].message);
   return data;
 }
 
 async function mondayUploadFile(itemId, columnId, blob, filename) {
-  var query = 'mutation ($file: File!) { add_file_to_column (item_id: ' + itemId + ', column_id: "' + columnId + '", file: $file) { id } }';
   console.log('UPLOAD:', itemId, columnId, filename, blob.size + 'b');
-  var form = new FormData();
-  form.append('query', query);
-  form.append('variables[file]', blob, filename);
-  var resp = await fetch('https://api.monday.com/v2/file', {
+  // Convert blob to base64 for proxy
+  var reader = new FileReader();
+  var base64 = await new Promise(function(resolve) {
+    reader.onloadend = function() { resolve(reader.result.split(',')[1]); };
+    reader.readAsDataURL(blob);
+  });
+  var resp = await fetch(PROXY_URL + '/monday/upload', {
     method: 'POST',
-    headers: { 'Authorization': MONDAY_TOKEN },
-    body: form
+    headers: {
+      'Content-Type': 'application/json',
+      'X-App-Secret': APP_SECRET
+    },
+    body: JSON.stringify({
+      itemId: itemId,
+      columnId: columnId,
+      fileName: filename,
+      fileBase64: base64,
+      fileMime: blob.type || 'image/jpeg'
+    })
   });
   var json = await resp.json();
   console.log('UPLOAD RESP:', JSON.stringify(json));
