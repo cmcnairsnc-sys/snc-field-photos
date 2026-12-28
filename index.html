@@ -638,7 +638,7 @@
 
 <div class="settings-panel" id="settingsPanel">
   <h3>&#x2699; Settings</h3>
-  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.5.0</div>
+  <div style="text-align:center;margin-bottom:12px;color:var(--text-light);font-size:12px;cursor:pointer" id="versionBtn">v1.5.1</div>
   <div class="toggle-row">
     <div>
       <div class="toggle-label">GPS Stamp</div>
@@ -731,8 +731,15 @@
 
 <script>
 // ---- Version & Changelog ----
-var APP_VERSION = 'v1.5.0';
+var APP_VERSION = 'v1.5.1';
 var CHANGELOG = [
+  { ver: 'v1.5.1', date: '2026-12-28', changes: [
+    'GPS fix: tries WiFi/cell tower positioning first (works indoors and malls)',
+    'Increased GPS timeout from 5s to 10-15s for better indoor accuracy',
+    'Allows cached GPS up to 5-10 minutes old for faster response',
+    'Shows "GPS Unavailable" overlay when no signal instead of blank',
+    'GPS overlay always renders when enabled, even without coordinates'
+  ]},
   { ver: 'v1.5.0', date: '2026-12-28', changes: [
     'API tokens moved to secure Netlify proxy (snc-api-proxy.netlify.app)',
     'Monday.com and Detrack API keys no longer stored on phones',
@@ -1001,15 +1008,22 @@ function decToDMS(dec, isLat) {
 async function getGPS() {
   try {
     if (!navigator.geolocation) throw new Error('no geolocation');
-    var pos = await new Promise(function(res, rej) {
-      navigator.geolocation.getCurrentPosition(res, rej, { timeout: 5000, enableHighAccuracy: true });
-    });
+    // Try low accuracy first (WiFi/cell tower - works indoors/malls)
+    var pos;
+    try {
+      pos = await new Promise(function(res, rej) {
+        navigator.geolocation.getCurrentPosition(res, rej, { timeout: 10000, enableHighAccuracy: false, maximumAge: 300000 });
+      });
+    } catch(e1) {
+      // Then try high accuracy (satellite GPS)
+      pos = await new Promise(function(res, rej) {
+        navigator.geolocation.getCurrentPosition(res, rej, { timeout: 15000, enableHighAccuracy: true, maximumAge: 600000 });
+      });
+    }
     var gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, source: 'live' };
-    // Cache for offline fallback
     localStorage.setItem('snc_last_gps', JSON.stringify(gps));
     return gps;
   } catch(e) {
-    // Fallback: use last known position
     var cached = localStorage.getItem('snc_last_gps');
     if (cached) {
       var g = JSON.parse(cached);
@@ -1039,13 +1053,14 @@ async function reverseGeocode(lat, lng) {
 }
 
 function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
-  var hasGPS = gps.source !== 'off' && (gps.lat !== 0 || gps.lng !== 0);
+  var gpsEnabled = gps.source !== 'off';
+  var hasGPS = gpsEnabled && (gps.lat !== 0 || gps.lng !== 0);
   var hasTimestamp = timestamp && timestamp.length > 0;
-  if (!hasGPS && !hasTimestamp) return;
+  if (!gpsEnabled && !hasTimestamp) return;
 
-  var panelH = hasGPS ? Math.round(h * 0.22) : Math.round(h * 0.06);
-  if (hasGPS && panelH < 130) panelH = 130;
-  if (!hasGPS && panelH < 36) panelH = 36;
+  var panelH = gpsEnabled ? Math.round(h * 0.22) : Math.round(h * 0.06);
+  if (gpsEnabled && panelH < 130) panelH = 130;
+  if (!gpsEnabled && panelH < 36) panelH = 36;
   var y0 = h - panelH;
 
   ctx.fillStyle = 'rgba(0,0,0,0.65)';
@@ -1056,6 +1071,20 @@ function drawGPSOverlay(ctx, w, h, gps, geo, timestamp) {
   var pad = Math.round(w * 0.03);
   var lineH = Math.round(fs * 1.6);
   var lineHLarge = Math.round(fsLarge * 1.5);
+
+  if (gpsEnabled && !hasGPS) {
+    // GPS enabled but no fix available
+    ctx.fillStyle = '#ff6b6b';
+    ctx.font = 'bold ' + fsLarge + 'px sans-serif';
+    ctx.fillText('GPS Unavailable', pad, y0 + pad + fsLarge);
+    ctx.fillStyle = '#cccccc';
+    ctx.font = fs + 'px sans-serif';
+    ctx.fillText('No signal - location could not be determined', pad, y0 + pad + fsLarge + lineH);
+    var srcLabel = 'No GPS';
+    ctx.fillStyle = '#ff6b6b';
+    ctx.font = (fs - 2) + 'px sans-serif';
+    ctx.fillText(srcLabel, w - pad - ctx.measureText(srcLabel).width, h - 8);
+  }
 
   if (hasGPS) {
     // Address spans full width as first line
